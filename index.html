@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>相談ダイヤル記録</title>
+<style>
+  :root {
+    --accent: #4472C4;
+    --accent-dark: #2F5597;
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --border: #d5dbea;
+    --text: #222;
+    --muted: #667;
+    --danger: #c0392b;
+    --ok: #2e7d32;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; background: var(--bg); color: var(--text); font-size: 15px; }
+  header.app-header { background: var(--accent); color: #fff; padding: 10px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header.app-header h1 { font-size: 18px; margin: 0; }
+  header.app-header .spacer { flex: 1; }
+  header.app-header .user { font-size: 12px; opacity: .9; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--border); background: #fff; border-radius: 6px; padding: 7px 14px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: var(--accent-dark); }
+  button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  button.ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,.6); }
+  button.small { padding: 4px 10px; font-size: 13px; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .toolbar input[type="search"], .toolbar select { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+  .toolbar input[type="search"] { flex: 1; min-width: 180px; }
+  .count { color: var(--muted); font-size: 13px; }
+  table.list { width: 100%; border-collapse: collapse; }
+  table.list th, table.list td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; vertical-align: top; }
+  table.list th { background: #eef2fa; font-size: 13px; }
+  table.list tr.row { cursor: pointer; }
+  table.list tr.row:hover { background: #f6f9ff; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #e8eefb; color: var(--accent-dark); white-space: nowrap; }
+  .badge.progress-対応中 { background: #fff3cd; color: #7a5b00; }
+  .badge.progress-フォローアップ中 { background: #d1ecf1; color: #0c5460; }
+  .badge.progress-終了 { background: #e2e3e5; color: #383d41; }
+  .badge.progress-フラワー依頼 { background: #f8d7da; color: #721c24; }
+  fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 0 0 16px; padding: 12px 16px 16px; background: #fff; }
+  legend { font-weight: bold; padding: 0 6px; color: var(--accent-dark); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label, .group-label { font-size: 13px; font-weight: bold; color: #445; }
+  .field input, .field select, .field textarea { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; width: 100%; }
+  .field textarea { min-height: 90px; resize: vertical; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .checks label { font-weight: normal; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; }
+  .radios { display: inline-flex; gap: 12px; flex-wrap: wrap; }
+  .radios label { font-weight: normal; display: inline-flex; align-items: center; gap: 4px; }
+  .inline-num { width: 76px !important; display: inline-block; }
+  .inline-text { flex: 1; min-width: 140px; }
+  .row-flex { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .hint { font-size: 12px; color: var(--muted); }
+  .form-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 20px 0 40px; }
+  .login-wrap { max-width: 420px; margin: 60px auto; padding: 0 16px; }
+  .error { color: var(--danger); font-size: 14px; min-height: 1.2em; }
+  .notice { background: #fff8e1; border: 1px solid #ffe082; border-radius: 6px; padding: 10px 12px; font-size: 13px; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: flex-start; justify-content: center; overflow-y: auto; z-index: 50; }
+  .modal-bg.open { display: flex; }
+  .modal { background: #fff; border-radius: 8px; max-width: 760px; width: calc(100% - 24px); margin: 24px 0; padding: 20px; }
+  .modal h2 { margin-top: 0; font-size: 17px; }
+  dl.detail { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 14px; }
+  dl.detail dt { font-weight: bold; color: #445; }
+  dl.detail dd { margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .hidden { display: none !important; }
+  @media (max-width: 640px) {
+    dl.detail { grid-template-columns: 100px 1fr; }
+    table.list th:nth-child(5), table.list td:nth-child(5) { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ ログイン画面 ============ -->
+<div id="loginView" class="login-wrap hidden">
+  <div class="card">
+    <h1 style="font-size:20px; margin-top:0;">相談ダイヤル記録</h1>
+    <p class="hint">職員共有のパスワードを入力してください。</p>
+    <div class="field" style="margin-bottom:12px;">
+      <label for="loginPassword">パスワード</label>
+      <input type="password" id="loginPassword" autocomplete="current-password">
+    </div>
+    <p class="error" id="loginError"></p>
+    <button class="primary" id="loginBtn" style="width:100%;">ログイン</button>
+    <p class="hint" style="margin-top:12px;">記録はクラウド（Firebase）に保存され、ログインした職員全員で共有されます。</p>
+  </div>
+</div>
+
+<!-- ============ アプリ本体 ============ -->
+<div id="appView" class="hidden">
+  <header class="app-header">
+    <h1>相談ダイヤル記録</h1>
+    <div class="spacer"></div>
+    <span class="user" id="userEmail"></span>
+    <button class="ghost small" id="logoutBtn">ログアウト</button>
+  </header>
+  <main>
+    <!-- 一覧 -->
+    <section id="listView">
+      <div class="toolbar">
+        <button class="primary" id="newBtn">＋ 新規登録</button>
+        <input type="search" id="searchBox" placeholder="相談者・当事者・担当・対象・地域・経緯で検索">
+        <select id="progressFilter">
+          <option value="">進捗：すべて</option>
+          <option>対応中</option>
+          <option>フォローアップ中</option>
+          <option>終了</option>
+          <option>フラワー依頼</option>
+        </select>
+        <select id="staffFilter"><option value="">担当：すべて</option></select>
+        <span class="count" id="listCount"></span>
+      </div>
+      <div class="card" style="padding:6px 12px;">
+        <table class="list">
+          <thead>
+            <tr><th style="width:92px;">受付日</th><th>相談者 / 当事者</th><th style="width:130px;">対象</th><th style="width:110px;">進捗</th><th style="width:150px;">最終的な着地点</th><th style="width:76px;">担当</th></tr>
+          </thead>
+          <tbody id="listBody"></tbody>
+        </table>
+        <p class="hint" id="emptyMsg" style="padding:10px 4px;">記録がありません。「＋ 新規登録」から追加してください。</p>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size:16px; margin-top:0;">データ管理</h2>
+        <div class="toolbar">
+          <button id="exportExcelBtn">Excel書き出し（実績DB形式）</button>
+          <button id="importExcelBtn">既存Excelを取り込む</button>
+          <input type="file" id="importExcelFile" accept=".xlsx,.xls" class="hidden">
+          <button id="exportJsonBtn">JSONバックアップ</button>
+          <button id="importJsonBtn">JSON読み込み</button>
+          <input type="file" id="importJsonFile" accept=".json" class="hidden">
+        </div>
+        <p class="hint">
+          「Excel書き出し」は、既存の相談ダイヤル実績DBと同じ形式（データ／集計／入力ガイドの3シート）でダウンロードします。
+          集計シートの数式も入るので、そのまま実績集計に使えます。<br>
+          「既存Excelを取り込む」は、移行時に一度だけ使う想定です。同じファイルを2回取り込むと重複登録されるのでご注意ください。
+        </p>
+        <p class="error" id="dataError"></p>
+        <p class="hint" id="dataMsg"></p>
+      </div>
+    </section>
+
+    <!-- 入力フォーム -->
+    <section id="formView" class="hidden">
+      <h2 id="formTitle" style="font-size:18px;">新規登録</h2>
+      <form id="recordForm" autocomplete="off">
+        <fieldset>
+          <legend>基本情報</legend>
+          <div class="grid">
+            <div class="field"><label for="f_date">受付日 *</label><input type="date" id="f_date" required></div>
+            <div class="field"><label for="f_staff">担当</label><input type="text" id="f_staff" list="staffList" placeholder="担当者名"><datalist id="staffList"></datalist></div>
+            <div class="field"><label for="f_medium">媒体（Excel集計用）</label>
+              <select id="f_medium"><option value="">（未選択）</option><option>電話</option><option>LINE</option><option>メール</option></select></div>
+            <div class="field"><label for="f_region">地域（Excel集計用）</label><input type="text" id="f_region" placeholder="都道府県名など（例：東京）"></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>相談経緯</legend>
+          <div class="checks" id="routeChecks"></div>
+          <div class="row-flex" style="margin-top:8px;">
+            <span class="group-label">インターネットの内訳：</span>
+            <span class="radios" id="routeNetRadios"></span>
+          </div>
+          <div class="field" style="margin-top:8px;"><label for="f_routeOther">相談経緯「その他」の内容</label><input type="text" id="f_routeOther"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>相談者の方</legend>
+          <div class="grid">
+            <div class="field"><label for="f_callerName">お名前</label><input type="text" id="f_callerName"></div>
+            <div class="field"><label for="f_relation">当事者との関係</label><input type="text" id="f_relation" list="relationList" placeholder="本人 / 母 / 父 など"><datalist id="relationList"></datalist></div>
+            <div class="field"><label for="f_callerAddress">お住まい</label><input type="text" id="f_callerAddress"></div>
+            <div class="field"><label for="f_phone">電話番号</label><input type="tel" id="f_phone"></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>当事者の方</legend>
+          <div class="grid">
+            <div class="field"><label for="f_partyName">お名前</label><input type="text" id="f_partyName"></div>
+            <div class="field"><span class="group-label">性別</span><span class="radios" id="genderRadios"></span></div>
+            <div class="field"><label for="f_partyAddress">お住まい</label><input type="text" id="f_partyAddress"></div>
+            <div class="field"><label for="f_age">年齢</label><input type="text" id="f_age" inputmode="numeric" placeholder="52 または 50代 など"></div>
+            <div class="field"><label for="f_familyStructure">家族構成</label><input type="text" id="f_familyStructure"></div>
+            <div class="field"><label for="f_livingSituation">生活状況</label><input type="text" id="f_livingSituation"></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>依存対象</legend>
+          <div class="checks" id="targetChecks"></div>
+          <div class="grid" style="margin-top:10px;">
+            <div class="field"><label for="f_targetsOther">依存対象「その他」の内容</label><input type="text" id="f_targetsOther"></div>
+            <div class="field"><label for="f_mainTarget">主な対象（Excel「対象」列・集計用）</label><input type="text" id="f_mainTarget" list="mainTargetList" placeholder="集計カテゴリから選択／自由入力"><datalist id="mainTargetList"></datalist></div>
+          </div>
+          <p class="hint">主な対象は、チェックした依存対象から自動で候補が入ります（集計カテゴリ名に読み替えたもの）。必要に応じて修正してください。</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>状態・経歴</legend>
+          <div class="grid">
+            <div class="field"><label for="f_durationYears">依存期間（年）</label><input type="text" id="f_durationYears" inputmode="numeric"></div>
+            <div class="field"><span class="group-label">自殺危惧</span><span class="radios" data-radio="suicideRisk"></span></div>
+            <div class="field"><span class="group-label">セクシャリティー</span><span class="radios" id="sexualityRadios"></span></div>
+          </div>
+          <div class="grid" style="margin-top:12px;">
+            <div class="field"><span class="group-label">逮捕歴</span>
+              <span class="row-flex"><span class="radios" data-radio="arrestStatus"></span>
+              <input type="text" id="f_arrestCount" class="inline-num" inputmode="numeric" placeholder="回数"> 回</span></div>
+            <div class="field"><span class="group-label">服役歴</span>
+              <span class="row-flex"><span class="radios" data-radio="prisonStatus"></span>
+              <input type="text" id="f_prisonCount" class="inline-num" inputmode="numeric" placeholder="回数"> 回</span></div>
+          </div>
+          <div class="grid" style="margin-top:12px;">
+            <div class="field"><span class="group-label">通院・入院歴</span>
+              <span class="row-flex"><span class="radios" data-radio="medicalStatus"></span>
+              <input type="text" id="f_medicalDetail" class="inline-text" placeholder="内容（有の場合）"></span></div>
+            <div class="field"><span class="group-label">持病</span>
+              <span class="row-flex"><span class="radios" data-radio="illnessStatus"></span>
+              <input type="text" id="f_illnessDetail" class="inline-text" placeholder="内容（有の場合）"></span></div>
+            <div class="field"><span class="group-label">人格障害</span>
+              <span class="row-flex"><span class="radios" data-radio="pdStatus"></span>
+              <input type="text" id="f_pdDetail" class="inline-text" placeholder="内容（有の場合）"></span></div>
+          </div>
+          <div class="grid" style="margin-top:12px;" id="conditionGrid"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>主な出来事 / 経緯</legend>
+          <div class="field"><textarea id="f_story" style="min-height:140px;" placeholder="相談の経緯・内容を記入（Excel書き出しでは備考欄の本文になります）"></textarea></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>紹介先</legend>
+          <div class="checks" id="referralChecks"></div>
+          <div class="field" style="margin-top:8px;"><label for="f_referralsOther">紹介先「その他」の内容</label><input type="text" id="f_referralsOther"></div>
+          <div class="grid" style="margin-top:10px;">
+            <div class="field"><span class="group-label">施設費用</span><span class="radios" id="facilityFeeRadios"></span></div>
+            <div class="field"><span class="group-label">リカバリーP（40万+税）</span><span class="radios" id="recoveryRadios"></span></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>今後の方針 / 引き継ぎ事項</legend>
+          <div class="field"><textarea id="f_plan"></textarea></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Excel集計用（進捗・着地点・関連課題）</legend>
+          <div class="grid">
+            <div class="field"><label for="f_progress">進捗</label>
+              <select id="f_progress"><option value="">（未選択）</option><option>対応中</option><option>フォローアップ中</option><option>終了</option><option>フラワー依頼</option></select></div>
+            <div class="field"><label for="f_outcome">最終的な着地点</label><input type="text" id="f_outcome" list="outcomeList" placeholder="1つ選択（集計の最重要項目）"><datalist id="outcomeList"></datalist></div>
+          </div>
+          <div style="margin-top:12px;">
+            <span class="group-label">つなぎ先・関連課題（該当すべて）</span>
+            <div class="checks" id="linkChecks" style="margin-top:6px;"></div>
+          </div>
+          <div class="field" style="margin-top:12px;"><label for="f_memo">追加メモ（備考への追記分）</label><textarea id="f_memo" style="min-height:60px;"></textarea></div>
+        </fieldset>
+
+        <p class="error" id="formError"></p>
+        <div class="form-actions">
+          <button type="submit" class="primary" id="saveBtn">保存する</button>
+          <button type="button" id="cancelBtn">キャンセル</button>
+          <button type="button" class="danger hidden" id="deleteBtn">この記録を削除</button>
+        </div>
+      </form>
+    </section>
+  </main>
+</div>
+
+<!-- ============ 詳細モーダル ============ -->
+<div class="modal-bg" id="detailModal">
+  <div class="modal">
+    <h2 id="detailTitle">相談記録の詳細</h2>
+    <dl class="detail" id="detailBody"></dl>
+    <div class="form-actions">
+      <button class="primary" id="detailEditBtn">編集する</button>
+      <button class="danger" id="detailDeleteBtn">削除</button>
+      <button id="detailCloseBtn">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+"use strict";
+/* ================================================================
+   共通定数・Excel書き出し／取り込みロジック
+   （Firebaseに依存しない純粋ロジック。XLSX は SheetJS のグローバル）
+   === EXPORT LOGIC START ===
+   ================================================================ */
+var CD = {};
+
+CD.STAFF_KNOWN = ["大塚", "聖亜", "瀧口", "世古口", "土屋", "山名", "松川"];
+CD.RELATIONS = ["本人", "息子", "娘", "父", "母", "父親", "母親", "夫", "妻", "嫁", "姉", "兄", "弟", "妹", "知人", "支援団体", "支援機関", "相談支援員", "不明"];
+CD.OUTCOMES = ["継続相談中", "家族会紹介", "来所相談", "面談実施", "施設入所検討", "実入所", "医療機関紹介", "行政・福祉紹介", "自助グループ紹介", "他機関紹介", "情報提供のみ", "その他", "インタベ"];
+CD.ROUTE_ITEMS = ["インターネット", "メルマガ", "FB・Twitter等", "マスコミ", "セミナー・家族会", "ポスター", "医療機関", "行政窓口", "地域定着センター", "弁護士・司法書士", "知人", "その他"];
+CD.ROUTE_NET = ["検索", "ネット広告", "不明"];
+CD.TARGET_ITEMS = ["覚せい剤", "大麻", "処方薬", "危険ドラッグ", "シンナー", "MDMA", "アルコール", "買い物", "ギャンブル", "ネットゲーム（若年）", "ネットゲーム（成年）", "株・投資", "盗癖", "性", "その他"];
+/* 依存対象（様式）→ 主な対象（Excel集計カテゴリ）への読み替え */
+CD.TARGET_TO_MAIN = {
+  "覚せい剤": "覚醒剤", "大麻": "大麻", "処方薬": "処方・市販薬",
+  "危険ドラッグ": "その他・違法薬物", "シンナー": "その他・違法薬物", "MDMA": "その他・違法薬物",
+  "アルコール": "アルコール", "買い物": "買い物", "ギャンブル": "ギャンブル",
+  "ネットゲーム（若年）": "その他", "ネットゲーム（成年）": "ネット・ゲーム（成人）",
+  "株・投資": "その他", "盗癖": "盗癖", "性": "性依存", "その他": "その他"
+};
+CD.MAIN_TARGET_SUGGESTIONS = ["ギャンブル", "アルコール", "処方・市販薬", "大麻", "覚醒剤", "買い物", "性依存", "盗癖", "精神疾患", "ネット・ゲーム（成人）", "その他・違法薬物", "摂食障害", "その他", "なし", "不明"];
+CD.REFERRAL_ITEMS = ["セミナー", "OFG", "来所相談", "インタベンション", "週末コース", "自助G", "医療機関", "行政窓口", "その他"];
+CD.LINK_ITEMS = ["借金", "家族関係", "暴力", "精神疾患", "逮捕・勾留", "出所後の住居", "生活保護", "施設入所", "家族会", "医療機関", "自助グループ"];
+CD.CONDITIONS = [
+  { key: "condSchizophrenia", label: "統合失調症" },
+  { key: "condDepression", label: "うつ" },
+  { key: "condDevelopmental", label: "発達障害" },
+  { key: "condKleptomania", label: "盗癖" },
+  { key: "condSexAddiction", label: "性依存" }
+];
+CD.PREFS = ["北海道","青森","岩手","宮城","秋田","山形","福島","茨城","栃木","群馬","埼玉","千葉","東京","神奈川","新潟","富山","石川","福井","山梨","長野","岐阜","静岡","愛知","三重","滋賀","京都","大阪","兵庫","奈良","和歌山","鳥取","島根","岡山","広島","山口","徳島","香川","愛媛","高知","福岡","佐賀","長崎","熊本","大分","宮崎","鹿児島","沖縄"];
+CD.DATA_HEADERS = ["受付","相談者","当事者との関係","媒体","地域","対象","年齢","性別","電話番号","担当","進捗","最終的な着地点","借金","家族関係","暴力","精神疾患","逮捕・勾留","出所後の住居","生活保護","施設入所","家族会","医療機関","自助グループ","備考","担当_通し番号（内部計算用）","年代（内部計算用）","地域_通し番号（内部計算用）"];
+CD.DATA_WIDTHS = [8,13,11,11.86,7,15.43,6,5,15.57,15.14,12,19.29,5,6,5,6,7,8,6,13,13,13,7,60,4,13,13];
+
+/* 空のレコード（全フィールドの既定値） */
+CD.emptyRecord = function () {
+  return {
+    date: "", staff: "", medium: "", region: "",
+    route: [], routeNet: "", routeOther: "",
+    callerName: "", relation: "", callerAddress: "", phone: "",
+    partyName: "", gender: "", partyAddress: "", age: "", familyStructure: "", livingSituation: "",
+    targets: [], targetsOther: "", mainTarget: "",
+    durationYears: "", suicideRisk: "",
+    arrestStatus: "", arrestCount: "", prisonStatus: "", prisonCount: "",
+    medicalStatus: "", medicalDetail: "", illnessStatus: "", illnessDetail: "",
+    pdStatus: "", pdDetail: "", sexuality: "",
+    condSchizophrenia: "", condDepression: "", condDevelopmental: "", condKleptomania: "", condSexAddiction: "",
+    story: "", referrals: [], referralsOther: "", facilityFee: "", recoveryProgram: "", plan: "",
+    progress: "", outcome: "", links: [], memo: ""
+  };
+};
+CD.normalize = function (r) {
+  var base = CD.emptyRecord(), out = {}, k;
+  for (k in base) out[k] = (r && r[k] !== undefined && r[k] !== null) ? r[k] : base[k];
+  ["route", "targets", "referrals", "links"].forEach(function (f) { if (!Array.isArray(out[f])) out[f] = []; });
+  return out;
+};
+
+/* ---- 備考（Excel X列）の組み立て：経緯本文＋様式のみの項目を構造化追記 ---- */
+CD.composeNote = function (rec) {
+  rec = CD.normalize(rec);
+  var lines = [], v;
+  function add(label, val) { if (val !== "" && val !== null && val !== undefined) lines.push(label + "：" + val); }
+  add("当事者氏名", rec.partyName);
+  add("当事者住所", rec.partyAddress);
+  add("家族構成", rec.familyStructure);
+  add("生活状況", rec.livingSituation);
+  if (rec.route.length) {
+    v = rec.route.slice();
+    if (v.indexOf("インターネット") >= 0 && rec.routeNet) {
+      v[v.indexOf("インターネット")] = "インターネット（" + rec.routeNet + "）";
+    }
+    if (v.indexOf("その他") >= 0 && rec.routeOther) v[v.indexOf("その他")] = "その他（" + rec.routeOther + "）";
+    add("相談経緯", v.join("、"));
+  }
+  if (rec.targets.length) {
+    v = rec.targets.slice();
+    if (v.indexOf("その他") >= 0 && rec.targetsOther) v[v.indexOf("その他")] = "その他（" + rec.targetsOther + "）";
+    add("依存対象（全て）", v.join("、"));
+  }
+  add("依存期間", rec.durationYears ? rec.durationYears + "年" : "");
+  add("自殺危惧", rec.suicideRisk);
+  if (rec.arrestStatus) add("逮捕歴", rec.arrestStatus === "有" ? "有" + (rec.arrestCount ? "（" + rec.arrestCount + "回）" : "") : "無");
+  if (rec.prisonStatus) add("服役歴", rec.prisonStatus === "有" ? "有" + (rec.prisonCount ? "（" + rec.prisonCount + "回）" : "") : "無");
+  if (rec.medicalStatus) add("通院・入院歴", rec.medicalStatus === "有" ? "有" + (rec.medicalDetail ? "（" + rec.medicalDetail + "）" : "") : "無");
+  if (rec.illnessStatus) add("持病", rec.illnessStatus === "有" ? "有" + (rec.illnessDetail ? "（" + rec.illnessDetail + "）" : "") : "無");
+  if (rec.pdStatus) add("人格障害", rec.pdStatus === "有" ? "有" + (rec.pdDetail ? "（" + rec.pdDetail + "）" : "") : "無");
+  var conds = [];
+  CD.CONDITIONS.forEach(function (c) { if (rec[c.key] === "有") conds.push(c.label); });
+  if (conds.length) add("疾患等（有のもの）", conds.join("、"));
+  if (rec.referrals.length) {
+    v = rec.referrals.slice();
+    if (v.indexOf("その他") >= 0 && rec.referralsOther) v[v.indexOf("その他")] = "その他（" + rec.referralsOther + "）";
+    add("紹介先", v.join("、"));
+  }
+  add("施設費用", rec.facilityFee);
+  add("リカバリーP", rec.recoveryProgram);
+  add("今後の方針・引き継ぎ事項", rec.plan);
+  add("追加メモ", rec.memo);
+  var body = rec.story || "";
+  if (!lines.length) return body;
+  return (body ? body + "\n\n" : "") + "【相談ダイアルシート追加情報】\n" + lines.join("\n");
+};
+
+/* ---- レコード → データシート1行（A〜X列の値） ---- */
+CD.recordToRow = function (rec) {
+  rec = CD.normalize(rec);
+  var dateVal = "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(rec.date)) {
+    var p = rec.date.split("-");
+    dateVal = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+  var ageVal = /^\d+$/.test(String(rec.age).trim()) ? Number(rec.age) : (rec.age || "");
+  var row = [dateVal, rec.callerName, rec.relation, rec.medium, rec.region, rec.mainTarget,
+    ageVal, rec.gender, rec.phone, rec.staff, rec.progress, rec.outcome];
+  CD.LINK_ITEMS.forEach(function (name) { row.push(rec.links.indexOf(name) >= 0 ? "○" : ""); });
+  row.push(CD.composeNote(rec));
+  return row; /* 24要素（A〜X）。Y〜AAは数式で別途入れる */
+};
+
+/* 内部計算列（Y〜AA）の数式。r は行番号（3始まり） */
+CD.internalFormulas = function (r) {
+  return {
+    Y: r === 3 ? '=IF(J3="","",1)'
+      : '=IF(J' + r + '="","",IF(COUNTIF($J$3:J' + r + ',J' + r + ')=1,MAX($Y$3:Y' + (r - 1) + ')+1,""))',
+    Z: '=IF(G' + r + '="","",IF(ISNUMBER(G' + r + '),FLOOR(G' + r + ',10)&"代",G' + r + '))',
+    AA: r === 3 ? '=IF(E3="","",1)'
+      : '=IF(E' + r + '="","",IF(COUNTIF($E$3:E' + r + ',E' + r + ')=1,MAX($AA$3:AA' + (r - 1) + ')+1,""))'
+  };
+};
+
+function setFormula(ws, addr, f, z) {
+  ws[addr] = { t: "f", f: f };
+  if (z) ws[addr].z = z;
+}
+function setVal(ws, addr, v, z) {
+  if (v === "" || v === null || v === undefined) return;
+  ws[addr] = { v: v, t: typeof v === "number" ? "n" : "s" };
+  if (z) ws[addr].z = z;
+}
+
+/* ---- 「データ」シート ---- */
+CD.buildDataSheet = function (records) {
+  var sorted = records.slice().sort(function (a, b) {
+    return String(a.createdAt || a.date || "") < String(b.createdAt || b.date || "") ? -1 : 1;
+  });
+  var lastRow = Math.max(400, sorted.length + 2);
+  var aoa = [CD.DATA_HEADERS.slice()];
+  var row2 = []; for (var i = 0; i < 27; i++) row2.push(null);
+  row2[12] = "つなぎ先・関連課題（複数選択可、該当は○）";
+  aoa.push(row2);
+  sorted.forEach(function (rec) { aoa.push(CD.recordToRow(rec)); });
+  var ws = XLSX.utils.aoa_to_sheet(aoa);
+  /* A列の日付書式 */
+  for (var r = 3; r <= sorted.length + 2; r++) {
+    var a = ws["A" + r];
+    if (a && sorted[r - 3] && sorted[r - 3].date) a.z = "m月d日";
+  }
+  /* Y〜AA 数式（データ行＋空行分も元ファイル同様に最終行まで） */
+  for (var rr = 3; rr <= lastRow; rr++) {
+    var f = CD.internalFormulas(rr);
+    setFormula(ws, "Y" + rr, f.Y.replace(/^=/, ""));
+    setFormula(ws, "Z" + rr, f.Z.replace(/^=/, ""));
+    setFormula(ws, "AA" + rr, f.AA.replace(/^=/, ""));
+  }
+  ws["!cols"] = CD.DATA_WIDTHS.map(function (w, idx) {
+    var c = { wch: w }; if (idx === 24) c.hidden = true; return c;
+  });
+  ws["!merges"] = [{ s: { r: 1, c: 12 }, e: { r: 1, c: 22 } }];
+  ws["!ref"] = "A1:AA" + lastRow;
+  return ws;
+};
+
+/* ---- 「集計」シート ---- */
+CD.buildSummarySheet = function (records) {
+  var R = Math.max(400, records.length + 2);
+  var D = "'データ'!";
+  var rng = function (col) { return D + "$" + col + "$3:$" + col + "$" + R; };
+  /* 月別集計の対象年：受付日の最新年（なければ今年） */
+  var year = new Date().getFullYear(), maxD = "";
+  records.forEach(function (r) { if (r.date && r.date > maxD) { maxD = r.date; } });
+  if (maxD) year = Number(maxD.slice(0, 4));
+
+  var ws = XLSX.utils.aoa_to_sheet([]);
+  function title(row, text) { setVal(ws, "A" + row, text); }
+  function catTable(startRow, cats, colLetter, totalRow, unclassLabel, unclassBase) {
+    cats.forEach(function (cat, i) {
+      var r = startRow + i;
+      setVal(ws, "A" + r, cat);
+      setFormula(ws, "B" + r, "COUNTIF(" + rng(colLetter) + ",A" + r + ")");
+      setFormula(ws, "C" + r, "IFERROR(B" + r + "/$B$" + totalRow + ",0)", "0.0%");
+    });
+    var ur = startRow + cats.length;
+    setVal(ws, "A" + ur, unclassLabel);
+    setFormula(ws, "B" + ur, "COUNTA(" + rng("A") + ")-SUM(B" + startRow + ":B" + (ur - 1) + ")");
+    setFormula(ws, "C" + ur, "IFERROR(B" + ur + "/$B$" + totalRow + ",0)", "0.0%");
+    setVal(ws, "A" + totalRow, "合計");
+    setFormula(ws, "B" + totalRow, "SUM(B" + startRow + ":B" + ur + ")");
+    if (unclassBase) setVal(ws, "C" + totalRow, 1, "0.0%");
+  }
+
+  setVal(ws, "A1", "ワンネス 相談ダイヤル 実績集計");
+  setVal(ws, "A2", "※以下は「データ」シートの入力内容から自動集計されます。件数は入力済みデータの範囲でのみ計算されます。");
+
+  title(4, "■ 主な相談内容（対象）別");
+  setVal(ws, "A5", "主な相談内容"); setVal(ws, "B5", "件数"); setVal(ws, "C5", "割合");
+  catTable(6, ["ギャンブル","その他","アルコール","処方・市販薬","大麻","覚醒剤","買い物","性依存","盗癖","精神疾患","ネット・ゲーム（成人）","その他・違法薬物","摂食障害"], "F", 20, "未記入", true);
+
+  setVal(ws, "E5", "月"); setVal(ws, "F5", "相談件数");
+  for (var m = 1; m <= 12; m++) {
+    var mr = 5 + m;
+    setVal(ws, "E" + mr, m + "月");
+    var from = "DATE(" + year + "," + m + ",1)";
+    var to = m === 12 ? "DATE(" + (year + 1) + ",1,1)" : "DATE(" + year + "," + (m + 1) + ",1)";
+    setFormula(ws, "F" + mr, "COUNTIFS(" + rng("A") + ",\">=\"&" + from + "," + rng("A") + ",\"<\"&" + to + ")");
+  }
+  setVal(ws, "E18", "合計");
+  setFormula(ws, "F18", "SUM(F6:F17)");
+
+  title(23, "■ 最終的な着地点（相談後の成果）");
+  setVal(ws, "A24", "最終的な着地点"); setVal(ws, "B24", "件数"); setVal(ws, "C24", "割合");
+  catTable(25, ["継続相談中","家族会紹介","来所相談","面談実施","施設入所検討","実入所","医療機関紹介","行政・福祉紹介","自助グループ紹介","他機関紹介","情報提供のみ","その他"], "L", 38, "未分類（要確認）", false);
+
+  title(41, "■ つなぎ先・関連課題別 件数（重複計上あり）");
+  setVal(ws, "A42", "つなぎ先・関連課題"); setVal(ws, "B42", "件数");
+  CD.LINK_ITEMS.forEach(function (name, i) {
+    var r = 43 + i, col = String.fromCharCode(77 + i); /* M〜W */
+    setVal(ws, "A" + r, name);
+    setFormula(ws, "B" + r, "COUNTIF(" + rng(col) + ",\"○\")");
+  });
+
+  title(57, "■ 媒体別");
+  setVal(ws, "A58", "媒体"); setVal(ws, "B58", "件数"); setVal(ws, "C58", "割合");
+  catTable(59, ["電話", "LINE", "メール"], "D", 63, "未記入", false);
+  setVal(ws, "E58", "性別"); setVal(ws, "F58", "件数");
+  ["男", "女", "その他"].forEach(function (g, i) {
+    var r = 59 + i;
+    setVal(ws, "E" + r, g);
+    setFormula(ws, "F" + r, "COUNTIF(" + rng("H") + ",E" + r + ")");
+  });
+  setVal(ws, "E62", "未記入");
+  setFormula(ws, "F62", "COUNTA(" + rng("A") + ")-SUM(F59:F61)");
+  setVal(ws, "E63", "合計");
+  setFormula(ws, "F63", "SUM(F59:F62)");
+
+  title(66, "■ 進捗別");
+  setVal(ws, "A67", "進捗"); setVal(ws, "B67", "件数"); setVal(ws, "C67", "割合");
+  catTable(68, ["対応中", "フォローアップ中", "終了"], "K", 72, "未記入", false);
+  /* 担当者別：配列数式の代わりに、データに登場する担当者＋既知の担当者を静的に並べる */
+  setVal(ws, "E67", "担当者"); setVal(ws, "F67", "対応件数");
+  var staffList = [];
+  records.forEach(function (r) { if (r.staff && staffList.indexOf(r.staff) < 0) staffList.push(r.staff); });
+  CD.STAFF_KNOWN.forEach(function (s) { if (staffList.indexOf(s) < 0) staffList.push(s); });
+  var staffRows = Math.min(Math.max(staffList.length, 20), 22);
+  for (var si = 0; si < staffRows; si++) {
+    var sr = 68 + si;
+    if (si < staffList.length) setVal(ws, "E" + sr, staffList[si]);
+    setFormula(ws, "F" + sr, "IF(E" + sr + "=\"\",\"\",COUNTIF(" + rng("J") + ",E" + sr + "))");
+  }
+  var staffTotalRow = 68 + staffRows;
+  setVal(ws, "E" + staffTotalRow, "合計");
+  setFormula(ws, "F" + staffTotalRow, "SUM(F68:F" + (staffTotalRow - 1) + ")");
+
+  title(91, "■ 当事者との関係別");
+  setVal(ws, "A92", "当事者との関係"); setVal(ws, "B92", "件数"); setVal(ws, "C92", "割合");
+  catTable(93, ["母","父","妻","夫","当事者本人","当事者男性","当事者女性","知人","支援者","その他"], "C", 104, "上記以外", false);
+
+  title(107, "■ 年代別（当事者の年齢）");
+  setVal(ws, "A108", "年代"); setVal(ws, "B108", "件数"); setVal(ws, "C108", "割合");
+  catTable(109, ["10代","20代","30代","40代","50代","60代","70代","80代","90代"], "Z", 119, "未記入", false);
+
+  title(122, "■ 地域別");
+  setVal(ws, "A123", "地域"); setVal(ws, "B123", "件数"); setVal(ws, "C123", "割合");
+  var regionList = [];
+  records.forEach(function (r) { if (r.region && regionList.indexOf(r.region) < 0) regionList.push(r.region); });
+  CD.PREFS.forEach(function (p) { if (regionList.indexOf(p) < 0) regionList.push(p); });
+  regionList.forEach(function (name, i) {
+    var r = 124 + i;
+    setVal(ws, "A" + r, name);
+    setFormula(ws, "B" + r, "IF(A" + r + "=\"\",\"\",COUNTIF(" + rng("E") + ",A" + r + "))");
+    setFormula(ws, "C" + r, "IF(A" + r + "=\"\",\"\",IFERROR(B" + r + "/COUNTA(" + rng("A") + "),0))", "0.0%");
+  });
+  var regTotal = 124 + regionList.length;
+  setVal(ws, "A" + regTotal, "合計");
+  setFormula(ws, "B" + regTotal, "SUM(B124:B" + (regTotal - 1) + ")");
+  ws["!ref"] = "A1:F" + Math.max(171, regTotal);
+  ws["!cols"] = [{ wch: 22 }, { wch: 8 }, { wch: 8 }, { wch: 3 }, { wch: 14 }, { wch: 10 }];
+  return ws;
+};
+
+/* ---- 「入力ガイド」シート（現行の列構成に合わせて文面を更新） ---- */
+CD.buildGuideSheet = function () {
+  var rows = [
+    ["入力ガイド"],
+    [],
+    ["媒体（D列）", "電話 / LINE / メール から選択"],
+    ["地域（E列）", "都道府県名などを自由入力。新しい地域を入れても「集計」シートの地域別表に自動で反映されます"],
+    ["年齢（G列）", "当事者の年齢。数値（52など）でも、概算の年代（50代など）でもOKです。「集計」シートの年代別表が数値を「〇〇代」に揃えて集計します"],
+    ["性別（H列）", "男 / 女 / その他 から選択"],
+    ["電話番号（I列）", "相談者の電話番号"],
+    ["担当（J列）", "担当者名。新しい担当者を入れても「集計」シートの担当者別表に反映されます"],
+    ["進捗（K列）", "対応中 / フォローアップ中 / 終了 / フラワー依頼 から選択。今対応が動いているかどうかの状態です"],
+    ["最終的な着地点（L列）", "相談が最終的にどこにつながったかを1つ選択。継続相談中 / 家族会紹介 / 来所相談 / 面談実施 / 施設入所検討 / 実入所 / 医療機関紹介 / 行政・福祉紹介 / 自助グループ紹介 / 他機関紹介 / 情報提供のみ / その他 / インタベ。「集計」シートの成果集計はこの列を元に計算されるので、必ず入力してください"],
+    ["借金〜自助グループ（M〜W列）", "相談の中で関連した課題・つなぎ先を、該当するものすべてに「○」を入力（複数選択可）"],
+    ["備考（X列）", "相談内容の詳細・経緯を自由記入。アプリから書き出した場合、相談ダイアルシートのみの項目（相談経緯、依存期間、逮捕歴・服役歴、疾患の有無、紹介先、今後の方針など）は「【相談ダイアルシート追加情報】」として備考の末尾に追記されます"],
+    ["内部計算列（Y〜AA列）", "担当の通し番号（Y列）・年代（Z列）・地域の通し番号（AA列）は集計用の内部計算列です。削除・編集しないでください（Y列は非表示）"],
+    [],
+    ["重要な注意点"],
+    ["「最終的な着地点（L列）」は、相談ダイヤルの成果（何件が来所につながり、何件が入所につながったか）を出すための最重要項目です。備考欄に経緯を書くのは従来通りで構いませんが、必ずL列にも1つ選んで入力してください。なお、このファイルは「相談ダイヤル記録」アプリから書き出されたものです。見出し行の色などの書式は元のファイルと異なる場合があります。"]
+  ];
+  var ws = XLSX.utils.aoa_to_sheet(rows);
+  ws["!cols"] = [{ wch: 26 }, { wch: 110 }];
+  return ws;
+};
+
+/* ---- ワークブック全体の生成 ---- */
+CD.buildWorkbook = function (records) {
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, CD.buildDataSheet(records), "データ");
+  XLSX.utils.book_append_sheet(wb, CD.buildSummarySheet(records), "集計");
+  XLSX.utils.book_append_sheet(wb, CD.buildGuideSheet(), "入力ガイド");
+  return wb;
+};
+
+/* ---- 既存Excel（データシート）→ レコード配列への変換（移行・取り込み用） ---- */
+CD.parseDataSheet = function (wb) {
+  var ws = wb.Sheets["データ"];
+  if (!ws) throw new Error("「データ」シートが見つかりません");
+  var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" });
+  var out = [];
+  function toStr(v) {
+    if (v === null || v === undefined || v === "") return "";
+    if (v instanceof Date) return v.getFullYear() + "-" + String(v.getMonth() + 1).padStart(2, "0") + "-" + String(v.getDate()).padStart(2, "0");
+    if (typeof v === "number" && isFinite(v) && Math.floor(v) === v) return String(v);
+    return String(v);
+  }
+  for (var i = 2; i < aoa.length; i++) {
+    var row = aoa[i] || [];
+    var has = false;
+    for (var c = 0; c < 24; c++) if (row[c] !== "" && row[c] !== null && row[c] !== undefined) { has = true; break; }
+    if (!has) continue;
+    var rec = CD.emptyRecord();
+    var rawDate = row[0];
+    if (rawDate instanceof Date) rec.date = toStr(rawDate);
+    else if (typeof rawDate === "string" && /^\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}/.test(rawDate)) {
+      var p = rawDate.replace(/\//g, "-").split("-");
+      rec.date = p[0] + "-" + p[1].padStart(2, "0") + "-" + p[2].padStart(2, "0");
+    } else if (rawDate) rec.memo = "（移行メモ：受付欄の元データ「" + rawDate + "」）";
+    rec.callerName = toStr(row[1]);
+    rec.relation = toStr(row[2]);
+    rec.medium = toStr(row[3]);
+    rec.region = toStr(row[4]);
+    rec.mainTarget = toStr(row[5]);
+    rec.age = toStr(row[6]);
+    rec.gender = toStr(row[7]);
+    rec.phone = toStr(row[8]);
+    rec.staff = toStr(row[9]);
+    rec.progress = toStr(row[10]);
+    rec.outcome = toStr(row[11]);
+    CD.LINK_ITEMS.forEach(function (name, li) { if (row[12 + li] === "○") rec.links.push(name); });
+    rec.story = toStr(row[23]);
+    out.push(rec);
+  }
+  return out;
+};
+/* === EXPORT LOGIC END === */
+</script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, query, orderBy, onSnapshot, writeBatch }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+/* ================================================================
+   ★ Firebase 設定（差し替え箇所）
+   Firebaseコンソールで Webアプリを登録すると表示される設定値を、
+   ここに貼り付けてください。手順は README.md を参照。
+   ================================================================ */
+const firebaseConfig = {
+  apiKey: "AIzaSyAVN7_oW2cHOYvlVO_U2cHOYvlVO_U2i0f-7qaOIY5nQI",
+  authDomain: "consultation-dial.firebaseapp.com",
+  projectId: "consultation-dial",
+  storageBucket: "consultation-dial.firebasestorage.app",
+  messagingSenderId: "189025211332",
+  appId: "1:189025211332:web:0c1ed080797ef23dcb8a91",
+  measurementId: "G-8GN0J3DBSF"
+};
+/* ================================================================ */
+
+const COLLECTION = "consultations";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+let fbApp, fs, auth;
+let records = [];
+let unsubscribe = null;
+let editingId = null;
+let detailId = null;
+let deleteArmed = false;
+
+try {
+  fbApp = initializeApp(firebaseConfig);
+  fs = getFirestore(fbApp);
+  auth = getAuth(fbApp);
+} catch (e) {
+  console.error(e);
+}
+
+/* ---------- 動的フォーム部品の生成 ---------- */
+function buildChecks(containerId, items, name) {
+  const el = $(containerId);
+  el.innerHTML = items.map((item) =>
+    `<label><input type="checkbox" name="${name}" value="${esc(item)}"> ${esc(item)}</label>`).join("");
+}
+function buildRadios(container, items, name, includeBlank = true) {
+  const opts = includeBlank ? ["", ...items] : items;
+  container.innerHTML = opts.map((item) =>
+    `<label><input type="radio" name="${name}" value="${esc(item)}"> ${item === "" ? "未選択" : esc(item)}</label>`).join("");
+}
+buildChecks("routeChecks", CD.ROUTE_ITEMS, "route");
+buildRadios($("routeNetRadios"), CD.ROUTE_NET, "routeNet");
+buildChecks("targetChecks", CD.TARGET_ITEMS, "targets");
+buildChecks("referralChecks", CD.REFERRAL_ITEMS, "referrals");
+buildChecks("linkChecks", CD.LINK_ITEMS, "links");
+buildRadios($("genderRadios"), ["男", "女", "その他"], "gender");
+buildRadios($("sexualityRadios"), ["異性", "同性", "両方"], "sexuality");
+buildRadios($("facilityFeeRadios"), ["家族払い", "生活保護"], "facilityFee");
+buildRadios($("recoveryRadios"), ["可", "否"], "recoveryProgram");
+document.querySelectorAll("[data-radio]").forEach((span) => {
+  buildRadios(span, ["有", "無"], span.getAttribute("data-radio"));
+});
+$("conditionGrid").innerHTML = CD.CONDITIONS.map((c) =>
+  `<div class="field"><span class="group-label">${esc(c.label)}</span><span class="radios" data-cond="${c.key}"></span></div>`).join("");
+document.querySelectorAll("[data-cond]").forEach((span) => {
+  buildRadios(span, ["有", "無"], span.getAttribute("data-cond"));
+});
+$("staffList").innerHTML = CD.STAFF_KNOWN.map((s) => `<option value="${esc(s)}">`).join("");
+$("relationList").innerHTML = CD.RELATIONS.map((s) => `<option value="${esc(s)}">`).join("");
+$("outcomeList").innerHTML = CD.OUTCOMES.map((s) => `<option value="${esc(s)}">`).join("");
+$("mainTargetList").innerHTML = CD.MAIN_TARGET_SUGGESTIONS.map((s) => `<option value="${esc(s)}">`).join("");
+
+/* ---------- 認証 ---------- */
+function showLogin(msg) {
+  $("appView").classList.add("hidden");
+  $("loginView").classList.remove("hidden");
+  if (msg) $("loginError").textContent = msg;
+}
+function showApp(user) {
+  $("loginView").classList.add("hidden");
+  $("appView").classList.remove("hidden");
+  $("userEmail").textContent = user.email || "";
+}
+const STAFF_EMAIL = "staff@oneness-consultation.app"; // 共有アカウント（ログイン画面では入力不要）
+$("loginBtn").addEventListener("click", async () => {
+  const email = STAFF_EMAIL;
+  const pw = $("loginPassword").value;
+  $("loginError").textContent = "";
+  if (String(firebaseConfig.apiKey).includes("YOUR_")) {
+    $("loginError").textContent = "Firebase設定が未入力です。README.md の手順に沿って設定値を貼り付けてください。";
+    return;
+  }
+  try {
+    await signInWithEmailAndPassword(auth, email, pw);
+  } catch (e) {
+    $("loginError").textContent = "ログインできませんでした（" + (e.code || e.message) + "）";
+  }
+});
+$("loginPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
+$("logoutBtn").addEventListener("click", () => signOut(auth));
+
+if (auth) {
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      showApp(user);
+      startListener();
+    } else {
+      stopListener();
+      showLogin();
+    }
+  });
+} else {
+  showLogin("Firebaseの初期化に失敗しました。設定を確認してください。");
+}
+
+/* ---------- Firestore 購読 ---------- */
+function startListener() {
+  stopListener();
+  const q = query(collection(fs, COLLECTION), orderBy("createdAt", "desc"));
+  unsubscribe = onSnapshot(q, (snap) => {
+    records = snap.docs.map((d) => Object.assign(CD.normalize(d.data()), { id: d.id }));
+    renderStaffFilter();
+    renderList();
+  }, (err) => {
+    console.error("onSnapshot error", err);
+    $("dataError").textContent = "データの読み込みに失敗しました：" + err.message;
+  });
+}
+function stopListener() {
+  if (unsubscribe) { try { unsubscribe(); } catch (e) {} unsubscribe = null; }
+}
+
+/* ---------- 一覧 ---------- */
+function renderStaffFilter() {
+  const sel = $("staffFilter");
+  const cur = sel.value;
+  const staffs = [];
+  records.forEach((r) => { if (r.staff && staffs.indexOf(r.staff) < 0) staffs.push(r.staff); });
+  sel.innerHTML = '<option value="">担当：すべて</option>' + staffs.map((s) => `<option>${esc(s)}</option>`).join("");
+  sel.value = cur;
+}
+function filteredRecords() {
+  const kw = $("searchBox").value.trim();
+  const pf = $("progressFilter").value;
+  const sf = $("staffFilter").value;
+  return records.filter((r) => {
+    if (pf && r.progress !== pf) return false;
+    if (sf && r.staff !== sf) return false;
+    if (kw) {
+      const hay = [r.callerName, r.partyName, r.staff, r.region, r.mainTarget, r.story, r.phone, r.relation, (r.targets || []).join(" ")].join(" ");
+      if (hay.indexOf(kw) < 0) return false;
+    }
+    return true;
+  }).sort((a, b) => String(b.date || "") < String(a.date || "") ? -1 : String(b.date || "") > String(a.date || "") ? 1 : 0);
+}
+function renderList() {
+  const list = filteredRecords();
+  $("listCount").textContent = list.length + "件 / 全" + records.length + "件";
+  $("emptyMsg").style.display = records.length ? "none" : "";
+  $("listBody").innerHTML = list.map((r) => `
+    <tr class="row" data-id="${esc(r.id)}">
+      <td>${esc(r.date ? r.date.slice(5).replace("-", "/") : "")}<br><span class="hint">${esc(r.date ? r.date.slice(0, 4) : "")}</span></td>
+      <td>${esc(r.callerName) || "（相談者未記入）"} <span class="hint">${esc(r.relation)}</span><br><span class="hint">当事者：${esc(r.partyName) || "―"}</span></td>
+      <td>${esc(r.mainTarget)}</td>
+      <td>${r.progress ? `<span class="badge progress-${esc(r.progress)}">${esc(r.progress)}</span>` : ""}</td>
+      <td>${esc(r.outcome)}</td>
+      <td>${esc(r.staff)}</td>
+    </tr>`).join("");
+  document.querySelectorAll("#listBody tr.row").forEach((tr) => {
+    tr.addEventListener("click", () => openDetail(tr.getAttribute("data-id")));
+  });
+}
+$("searchBox").addEventListener("input", renderList);
+$("progressFilter").addEventListener("change", renderList);
+$("staffFilter").addEventListener("change", renderList);
+
+/* ---------- 詳細モーダル ---------- */
+function yn(v) { return v || "―"; }
+function openDetail(id) {
+  const r = records.find((x) => x.id === id);
+  if (!r) return;
+  detailId = id;
+  deleteArmed = false;
+  $("detailDeleteBtn").textContent = "削除";
+  const conds = CD.CONDITIONS.map((c) => c.label + "：" + (r[c.key] || "未選択")).join("　");
+  const rows = [
+    ["受付日", r.date], ["担当", r.staff], ["媒体", r.medium], ["地域", r.region],
+    ["相談経緯", (r.route || []).join("、") + (r.routeNet ? "（" + r.routeNet + "）" : "") + (r.routeOther ? " その他：" + r.routeOther : "")],
+    ["相談者", r.callerName], ["当事者との関係", r.relation], ["相談者住所", r.callerAddress], ["電話番号", r.phone],
+    ["当事者", r.partyName], ["性別", r.gender], ["当事者住所", r.partyAddress], ["年齢", r.age],
+    ["家族構成", r.familyStructure], ["生活状況", r.livingSituation],
+    ["依存対象", (r.targets || []).join("、") + (r.targetsOther ? " その他：" + r.targetsOther : "")],
+    ["主な対象", r.mainTarget], ["依存期間", r.durationYears ? r.durationYears + "年" : ""],
+    ["自殺危惧", r.suicideRisk],
+    ["逮捕歴", r.arrestStatus + (r.arrestCount ? "（" + r.arrestCount + "回）" : "")],
+    ["服役歴", r.prisonStatus + (r.prisonCount ? "（" + r.prisonCount + "回）" : "")],
+    ["通院・入院歴", r.medicalStatus + (r.medicalDetail ? "（" + r.medicalDetail + "）" : "")],
+    ["持病", r.illnessStatus + (r.illnessDetail ? "（" + r.illnessDetail + "）" : "")],
+    ["人格障害", r.pdStatus + (r.pdDetail ? "（" + r.pdDetail + "）" : "")],
+    ["セクシャリティー", r.sexuality], ["疾患等", conds],
+    ["主な出来事/経緯", r.story],
+    ["紹介先", (r.referrals || []).join("、") + (r.referralsOther ? " その他：" + r.referralsOther : "")],
+    ["施設費用", r.facilityFee], ["リカバリーP", r.recoveryProgram],
+    ["今後の方針", r.plan],
+    ["進捗", r.progress], ["最終的な着地点", r.outcome],
+    ["つなぎ先・関連課題", (r.links || []).join("、")], ["追加メモ", r.memo]
+  ];
+  $("detailBody").innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(yn(v))}</dd>`).join("");
+  $("detailModal").classList.add("open");
+}
+$("detailCloseBtn").addEventListener("click", () => $("detailModal").classList.remove("open"));
+$("detailEditBtn").addEventListener("click", () => {
+  $("detailModal").classList.remove("open");
+  openForm(detailId);
+});
+$("detailDeleteBtn").addEventListener("click", async () => {
+  if (!deleteArmed) {
+    deleteArmed = true;
+    $("detailDeleteBtn").textContent = "本当に削除しますか？（復元できません）";
+    return;
+  }
+  try {
+    await deleteDoc(doc(fs, COLLECTION, detailId));
+    $("detailModal").classList.remove("open");
+  } catch (e) {
+    alert("削除に失敗しました：" + e.message);
+  }
+});
+
+/* ---------- フォーム ---------- */
+function setChecks(name, values) {
+  document.querySelectorAll(`input[name="${name}"]`).forEach((cb) => { cb.checked = (values || []).indexOf(cb.value) >= 0; });
+}
+function getChecks(name) {
+  return Array.from(document.querySelectorAll(`input[name="${name}"]:checked`)).map((cb) => cb.value);
+}
+function setRadio(name, value) {
+  document.querySelectorAll(`input[name="${name}"]`).forEach((rb) => { rb.checked = rb.value === (value || ""); });
+}
+function getRadio(name) {
+  const el = document.querySelector(`input[name="${name}"]:checked`);
+  return el ? el.value : "";
+}
+function showView(view) {
+  $("listView").classList.toggle("hidden", view !== "list");
+  $("formView").classList.toggle("hidden", view !== "form");
+  window.scrollTo(0, 0);
+}
+function fillForm(r) {
+  $("f_date").value = r.date || "";
+  $("f_staff").value = r.staff || "";
+  $("f_medium").value = r.medium || "";
+  $("f_region").value = r.region || "";
+  setChecks("route", r.route);
+  setRadio("routeNet", r.routeNet);
+  $("f_routeOther").value = r.routeOther || "";
+  $("f_callerName").value = r.callerName || "";
+  $("f_relation").value = r.relation || "";
+  $("f_callerAddress").value = r.callerAddress || "";
+  $("f_phone").value = r.phone || "";
+  $("f_partyName").value = r.partyName || "";
+  setRadio("gender", r.gender);
+  $("f_partyAddress").value = r.partyAddress || "";
+  $("f_age").value = r.age || "";
+  $("f_familyStructure").value = r.familyStructure || "";
+  $("f_livingSituation").value = r.livingSituation || "";
+  setChecks("targets", r.targets);
+  $("f_targetsOther").value = r.targetsOther || "";
+  $("f_mainTarget").value = r.mainTarget || "";
+  $("f_durationYears").value = r.durationYears || "";
+  setRadio("suicideRisk", r.suicideRisk);
+  setRadio("arrestStatus", r.arrestStatus);
+  $("f_arrestCount").value = r.arrestCount || "";
+  setRadio("prisonStatus", r.prisonStatus);
+  $("f_prisonCount").value = r.prisonCount || "";
+  setRadio("medicalStatus", r.medicalStatus);
+  $("f_medicalDetail").value = r.medicalDetail || "";
+  setRadio("illnessStatus", r.illnessStatus);
+  $("f_illnessDetail").value = r.illnessDetail || "";
+  setRadio("pdStatus", r.pdStatus);
+  $("f_pdDetail").value = r.pdDetail || "";
+  setRadio("sexuality", r.sexuality);
+  CD.CONDITIONS.forEach((c) => setRadio(c.key, r[c.key]));
+  $("f_story").value = r.story || "";
+  setChecks("referrals", r.referrals);
+  $("f_referralsOther").value = r.referralsOther || "";
+  setRadio("facilityFee", r.facilityFee);
+  setRadio("recoveryProgram", r.recoveryProgram);
+  $("f_plan").value = r.plan || "";
+  $("f_progress").value = r.progress || "";
+  $("f_outcome").value = r.outcome || "";
+  setChecks("links", r.links);
+  $("f_memo").value = r.memo || "";
+}
+function readForm() {
+  const r = CD.emptyRecord();
+  r.date = $("f_date").value;
+  r.staff = $("f_staff").value.trim();
+  r.medium = $("f_medium").value;
+  r.region = $("f_region").value.trim();
+  r.route = getChecks("route");
+  r.routeNet = getRadio("routeNet");
+  r.routeOther = $("f_routeOther").value.trim();
+  r.callerName = $("f_callerName").value.trim();
+  r.relation = $("f_relation").value.trim();
+  r.callerAddress = $("f_callerAddress").value.trim();
+  r.phone = $("f_phone").value.trim();
+  r.partyName = $("f_partyName").value.trim();
+  r.gender = getRadio("gender");
+  r.partyAddress = $("f_partyAddress").value.trim();
+  r.age = $("f_age").value.trim();
+  r.familyStructure = $("f_familyStructure").value.trim();
+  r.livingSituation = $("f_livingSituation").value.trim();
+  r.targets = getChecks("targets");
+  r.targetsOther = $("f_targetsOther").value.trim();
+  r.mainTarget = $("f_mainTarget").value.trim();
+  r.durationYears = $("f_durationYears").value.trim();
+  r.suicideRisk = getRadio("suicideRisk");
+  r.arrestStatus = getRadio("arrestStatus");
+  r.arrestCount = $("f_arrestCount").value.trim();
+  r.prisonStatus = getRadio("prisonStatus");
+  r.prisonCount = $("f_prisonCount").value.trim();
+  r.medicalStatus = getRadio("medicalStatus");
+  r.medicalDetail = $("f_medicalDetail").value.trim();
+  r.illnessStatus = getRadio("illnessStatus");
+  r.illnessDetail = $("f_illnessDetail").value.trim();
+  r.pdStatus = getRadio("pdStatus");
+  r.pdDetail = $("f_pdDetail").value.trim();
+  r.sexuality = getRadio("sexuality");
+  CD.CONDITIONS.forEach((c) => { r[c.key] = getRadio(c.key); });
+  r.story = $("f_story").value;
+  r.referrals = getChecks("referrals");
+  r.referralsOther = $("f_referralsOther").value.trim();
+  r.facilityFee = getRadio("facilityFee");
+  r.recoveryProgram = getRadio("recoveryProgram");
+  r.plan = $("f_plan").value;
+  r.progress = $("f_progress").value;
+  r.outcome = $("f_outcome").value.trim();
+  r.links = getChecks("links");
+  r.memo = $("f_memo").value;
+  return r;
+}
+function openForm(id) {
+  editingId = id || null;
+  $("formError").textContent = "";
+  $("formTitle").textContent = id ? "記録を編集" : "新規登録";
+  $("deleteBtn").classList.toggle("hidden", !id);
+  if (id) {
+    const r = records.find((x) => x.id === id);
+    if (r) fillForm(r);
+  } else {
+    $("recordForm").reset();
+    const today = new Date();
+    $("f_date").value = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+  }
+  showView("form");
+}
+$("newBtn").addEventListener("click", () => openForm(null));
+$("cancelBtn").addEventListener("click", () => showView("list"));
+$("deleteBtn").addEventListener("click", async () => {
+  if (!editingId) return;
+  if (!confirm("この記録を完全に削除しますか？復元できません。")) return;
+  if (!confirm("最終確認：本当に削除してよいですか？")) return;
+  try {
+    await deleteDoc(doc(fs, COLLECTION, editingId));
+    editingId = null;
+    showView("list");
+  } catch (e) {
+    $("formError").textContent = "削除に失敗しました：" + e.message;
+  }
+});
+$("recordForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = readForm();
+  if (!data.date) { $("formError").textContent = "受付日を入力してください。"; return; }
+  data.updatedAt = new Date().toISOString();
+  try {
+    if (editingId) {
+      await updateDoc(doc(fs, COLLECTION, editingId), data);
+    } else {
+      data.createdAt = new Date().toISOString();
+      await addDoc(collection(fs, COLLECTION), data);
+    }
+    editingId = null;
+    showView("list");
+  } catch (err) {
+    $("formError").textContent = "保存に失敗しました：" + err.message;
+  }
+});
+/* 依存対象チェック → 主な対象の自動候補／逮捕歴「有」→ つなぎ先「逮捕・勾留」自動チェック */
+document.querySelectorAll('input[name="targets"]').forEach((cb) => {
+  cb.addEventListener("change", () => {
+    const cur = $("f_mainTarget").value.trim();
+    const checked = getChecks("targets");
+    if (checked.length && (!cur || Object.values(CD.TARGET_TO_MAIN).indexOf(cur) >= 0)) {
+      $("f_mainTarget").value = CD.TARGET_TO_MAIN[checked[0]] || "";
+    }
+  });
+});
+document.querySelectorAll('input[name="arrestStatus"]').forEach((rb) => {
+  rb.addEventListener("change", () => {
+    if (getRadio("arrestStatus") === "有") {
+      const box = document.querySelector('input[name="links"][value="逮捕・勾留"]');
+      if (box) box.checked = true;
+    }
+  });
+});
+
+/* ---------- データ管理：書き出し・取り込み ---------- */
+function stamp() {
+  const d = new Date();
+  return d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+}
+$("exportExcelBtn").addEventListener("click", () => {
+  $("dataError").textContent = "";
+  try {
+    const wb = CD.buildWorkbook(records);
+    XLSX.writeFile(wb, "相談ダイヤル実績_" + stamp() + ".xlsx");
+    $("dataMsg").textContent = "Excelを書き出しました（" + records.length + "件）。";
+  } catch (e) {
+    $("dataError").textContent = "Excel書き出しに失敗しました：" + e.message;
+  }
+});
+$("importExcelBtn").addEventListener("click", () => $("importExcelFile").click());
+$("importExcelFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  $("dataError").textContent = ""; $("dataMsg").textContent = "";
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: "array", cellDates: true });
+    const parsed = CD.parseDataSheet(wb);
+    if (!parsed.length) { $("dataError").textContent = "取り込めるデータがありませんでした。"; return; }
+    if (!confirm(parsed.length + "件を取り込みます。同じファイルの二重取り込みは重複登録になるのでご注意ください。実行しますか？")) return;
+    const now = Date.now();
+    for (let i = 0; i < parsed.length; i += 400) {
+      const batch = writeBatch(fs);
+      parsed.slice(i, i + 400).forEach((rec, j) => {
+        rec.createdAt = new Date(now + i + j).toISOString();
+        rec.updatedAt = rec.createdAt;
+        batch.set(doc(collection(fs, COLLECTION)), rec);
+      });
+      await batch.commit();
+    }
+    $("dataMsg").textContent = parsed.length + "件を取り込みました。";
+  } catch (err) {
+    $("dataError").textContent = "取り込みに失敗しました：" + err.message;
+  }
+});
+$("exportJsonBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(records, null, 1)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "相談ダイヤル記録_backup_" + stamp() + ".json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$("importJsonBtn").addEventListener("click", () => $("importJsonFile").click());
+$("importJsonFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  $("dataError").textContent = ""; $("dataMsg").textContent = "";
+  try {
+    const arr = JSON.parse(await file.text());
+    if (!Array.isArray(arr)) throw new Error("JSONの形式が違います");
+    if (!confirm(arr.length + "件を読み込みます（追加登録されます）。実行しますか？")) return;
+    const now = Date.now();
+    for (let i = 0; i < arr.length; i += 400) {
+      const batch = writeBatch(fs);
+      arr.slice(i, i + 400).forEach((raw, j) => {
+        const rec = CD.normalize(raw);
+        rec.createdAt = raw.createdAt || new Date(now + i + j).toISOString();
+        rec.updatedAt = new Date().toISOString();
+        batch.set(doc(collection(fs, COLLECTION)), rec);
+      });
+      await batch.commit();
+    }
+    $("dataMsg").textContent = arr.length + "件を読み込みました。";
+  } catch (err) {
+    $("dataError").textContent = "JSON読み込みに失敗しました：" + err.message;
+  }
+});
+</script>
+</body>
+</html>

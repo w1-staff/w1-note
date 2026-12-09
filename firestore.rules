@@ -1,0 +1,16 @@
+rules_version = '2';
+
+// 相談ダイヤル記録アプリの Firestore ルール
+// - 職員用共有アカウント（staff@oneness-consultation.app）でログインした
+//   ときだけ、すべてのドキュメントの読み書きを許可する
+// - それ以外（未ログイン・別アカウント）は全面禁止
+// ※ 共有アカウントのメールアドレスを変更した場合は、下のアドレスも
+//   同じものに書き換えてから、Firebaseコンソールへ貼り付けてください
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if request.auth != null
+        && request.auth.token.email == "staff@oneness-consultation.app";
+    }
+  }
+}
