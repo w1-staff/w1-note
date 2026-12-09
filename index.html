@@ -63,6 +63,10 @@
   .login-wrap { max-width: 420px; margin: 60px auto; padding: 0 16px; }
   .error { color: var(--danger); font-size: 14px; min-height: 1.2em; }
   .notice { background: #fff8e1; border: 1px solid #ffe082; border-radius: 6px; padding: 10px 12px; font-size: 13px; }
+  .ocr-panel { border: 2px solid var(--accent); background: #f2f6ff; }
+  .ocr-panel h3 { margin: 0 0 6px; font-size: 16px; color: var(--accent-dark); }
+  .ai-banner { background: #e8f5e9; border: 1px solid #81c784; border-radius: 6px; padding: 10px 12px; font-size: 14px; margin-bottom: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .ai-banner .grow { flex: 1; }
   .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: flex-start; justify-content: center; overflow-y: auto; z-index: 50; }
   .modal-bg.open { display: flex; }
   .modal { background: #fff; border-radius: 8px; max-width: 760px; width: calc(100% - 24px); margin: 24px 0; padding: 20px; }
@@ -100,13 +104,15 @@
     <h1>相談ダイヤル記録</h1>
     <div class="spacer"></div>
     <span class="user" id="userEmail"></span>
+    <button class="ghost small" id="settingsBtn">設定（AI読み取り）</button>
     <button class="ghost small" id="logoutBtn">ログアウト</button>
   </header>
   <main>
     <!-- 一覧 -->
     <section id="listView">
       <div class="toolbar">
-        <button class="primary" id="newBtn">＋ 新規登録</button>
+        <button class="primary" id="photoNewBtn">📷 写真から新規登録</button>
+        <button id="newBtn">＋ 新規登録（手入力）</button>
         <input type="search" id="searchBox" placeholder="相談者・当事者・担当・対象・地域・経緯で検索">
         <select id="progressFilter">
           <option value="">進捗：すべて</option>
@@ -121,7 +127,7 @@
       <div class="card" style="padding:6px 12px;">
         <table class="list">
           <thead>
-            <tr><th style="width:92px;">受付日</th><th>相談者 / 当事者</th><th style="width:130px;">対象</th><th style="width:110px;">進捗</th><th style="width:150px;">最終的な着地点</th><th style="width:76px;">担当</th></tr>
+            <tr><th style="width:92px;">受付日</th><th>相談者 / 当事者</th><th style="width:130px;">対象</th><th style="width:110px;">進捗</th><th style="width:150px;">最終的な着地点</th><th style="width:76px;">担当</th><th style="width:86px;"></th></tr>
           </thead>
           <tbody id="listBody"></tbody>
         </table>
@@ -151,6 +157,20 @@
     <!-- 入力フォーム -->
     <section id="formView" class="hidden">
       <h2 id="formTitle" style="font-size:18px;">新規登録</h2>
+      <div class="card ocr-panel">
+        <h3>📷 写真・PDFから読み取る</h3>
+        <p class="hint">記入済みの相談ダイアルシートの写真（複数枚まとめて選択可）またはPDFを選ぶと、AIが読み取って下のフォームに下書きを入れます。<strong>読み取り結果は自動保存されません。</strong>内容を確認・修正してから「保存する」を押してください。写真は読み取りに使うだけで、アプリには保存されません。</p>
+        <div class="toolbar" style="margin-bottom:0;">
+          <button type="button" class="primary" id="ocrBtn">写真・PDFを選ぶ</button>
+          <input type="file" id="ocrFile" accept="image/*,.pdf,application/pdf" multiple class="hidden">
+          <span class="hint" id="ocrStatus"></span>
+        </div>
+        <p class="error" id="ocrError"></p>
+      </div>
+      <div class="ai-banner hidden" id="aiBanner">
+        <span class="grow">AIが読み取った下書きです（<strong>まだ保存されていません</strong>）。内容を確認・修正してから「保存する」を押してください。</span>
+        <button type="button" class="small" id="aiBannerClose">この表示を消す</button>
+      </div>
       <form id="recordForm" autocomplete="off">
         <fieldset>
           <legend>基本情報</legend>
@@ -284,10 +304,55 @@
   <div class="modal">
     <h2 id="detailTitle">相談記録の詳細</h2>
     <dl class="detail" id="detailBody"></dl>
+    <fieldset style="margin-top:14px;">
+      <legend>進捗・着地点のクイック更新</legend>
+      <div class="grid">
+        <div class="field"><label for="d_progress">進捗</label>
+          <select id="d_progress"><option value="">（未選択）</option><option>対応中</option><option>フォローアップ中</option><option>終了</option><option>フラワー依頼</option></select></div>
+        <div class="field"><label for="d_outcome">最終的な着地点</label><input type="text" id="d_outcome" list="outcomeList"></div>
+      </div>
+      <div class="toolbar" style="margin:10px 0 0;">
+        <button class="primary small" id="detailQuickSaveBtn">進捗・着地点だけ保存</button>
+        <span class="hint" id="detailQuickMsg"></span>
+      </div>
+    </fieldset>
     <div class="form-actions">
       <button class="primary" id="detailEditBtn">編集する</button>
+      <button id="detailDupBtn">複製して新規作成</button>
       <button class="danger" id="detailDeleteBtn">削除</button>
       <button id="detailCloseBtn">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 進捗クイック更新モーダル ============ -->
+<div class="modal-bg" id="quickModal">
+  <div class="modal" style="max-width:480px;">
+    <h2>進捗・着地点の更新</h2>
+    <p class="hint" id="quickTarget"></p>
+    <div class="field" style="margin-bottom:12px;"><label for="q_progress">進捗</label>
+      <select id="q_progress"><option value="">（未選択）</option><option>対応中</option><option>フォローアップ中</option><option>終了</option><option>フラワー依頼</option></select></div>
+    <div class="field" style="margin-bottom:12px;"><label for="q_outcome">最終的な着地点</label><input type="text" id="q_outcome" list="outcomeList"></div>
+    <p class="error" id="quickError"></p>
+    <div class="form-actions">
+      <button class="primary" id="quickSaveBtn">保存する</button>
+      <button id="quickCloseBtn">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 設定モーダル（AI読み取り） ============ -->
+<div class="modal-bg" id="settingsModal">
+  <div class="modal" style="max-width:560px;">
+    <h2>設定（AI読み取り）</h2>
+    <p class="hint">写真・PDF読み取りに使う Google Gemini のAPIキーを登録します。キーはFirestoreに保存され、共有アカウントでログインした職員だけが読み書きできます（公開コードには含まれません）。取得手順は README.md をご覧ください。</p>
+    <div class="field" style="margin-bottom:12px;"><label for="set_geminiKey">Gemini APIキー</label><input type="password" id="set_geminiKey" autocomplete="off" placeholder="未設定"></div>
+    <div class="field" style="margin-bottom:12px;"><label for="set_geminiModel">使用モデル</label><input type="text" id="set_geminiModel" placeholder="gemini-2.5-flash"></div>
+    <p class="error" id="settingsError"></p>
+    <p class="hint" id="settingsMsg"></p>
+    <div class="form-actions">
+      <button class="primary" id="settingsSaveBtn">保存する</button>
+      <button id="settingsCloseBtn">閉じる</button>
     </div>
   </div>
 </div>
@@ -661,12 +726,139 @@ CD.parseDataSheet = function (wb) {
   }
   return out;
 };
+/* ================================================================
+   写真・PDF読み取り（AI下書き）用：プロンプト生成と結果の正規化
+   Geminiへの送信・Firestore保存はモジュール側で行う。ここは純粋関数のみ。
+   ================================================================ */
+CD.buildOcrPrompt = function () {
+  return [
+    "次の画像またはPDFは、日本の依存症相談窓口で使う、手書きで記入された「相談ダイアルシート」です。書かれている内容を読み取り、JSONだけを返してください。",
+    "",
+    "返すJSONの形式（キーは必ずこの通り。読み取れない・書かれていない項目は、文字列は \"\" 、配列は [] にする。推測で埋めない）:",
+    "{",
+    "  \"date\": \"受付日（YYYY-MM-DD形式）\",",
+    "  \"staff\": \"担当者名\",",
+    "  \"route\": [\"相談経緯にチェックが入っている項目。次のうち該当するものだけ: " + CD.ROUTE_ITEMS.join(" / ") + "\"],",
+    "  \"routeNet\": \"インターネットの内訳（" + CD.ROUTE_NET.join(" / ") + " のいずれか。該当なければ \\\"\\\"）\",",
+    "  \"routeOther\": \"相談経緯の『その他』の内容\",",
+    "  \"callerName\": \"相談者のお名前\",",
+    "  \"relation\": \"当事者との関係\",",
+    "  \"callerAddress\": \"相談者のお住まい\",",
+    "  \"phone\": \"相談者の電話番号\",",
+    "  \"partyName\": \"当事者のお名前\",",
+    "  \"gender\": \"当事者の性別（男性→男、女性→女、その他→その他）\",",
+    "  \"partyAddress\": \"当事者のお住まい\",",
+    "  \"age\": \"当事者の年齢（数字、または『50代』のような表記のまま）\",",
+    "  \"familyStructure\": \"家族構成\",",
+    "  \"livingSituation\": \"生活状況\",",
+    "  \"targets\": [\"依存対象にチェックが入っている項目。次のうち該当するものだけ: " + CD.TARGET_ITEMS.join(" / ") + "\"],",
+    "  \"targetsOther\": \"依存対象の『その他』の内容\",",
+    "  \"durationYears\": \"依存期間（年数。数字のみ）\",",
+    "  \"suicideRisk\": \"自殺危惧（有 / 無）\",",
+    "  \"arrestStatus\": \"逮捕歴（有 / 無）\", \"arrestCount\": \"逮捕歴の回数（数字のみ）\",",
+    "  \"prisonStatus\": \"服役歴（有 / 無）\", \"prisonCount\": \"服役歴の回数（数字のみ）\",",
+    "  \"medicalStatus\": \"通院・入院歴（有 / 無）\", \"medicalDetail\": \"通院・入院歴の内容\",",
+    "  \"illnessStatus\": \"持病（有 / 無）\", \"illnessDetail\": \"持病の内容\",",
+    "  \"pdStatus\": \"人格障害（有 / 無）\", \"pdDetail\": \"人格障害の内容\",",
+    "  \"sexuality\": \"セクシャリティー（異性 / 同性 / 両方）\",",
+    "  \"condSchizophrenia\": \"統合失調症（有 / 無）\",",
+    "  \"condDepression\": \"うつ（有 / 無）\",",
+    "  \"condDevelopmental\": \"発達障害（有 / 無）\",",
+    "  \"condKleptomania\": \"盗癖（有 / 無）\",",
+    "  \"condSexAddiction\": \"性依存（有 / 無）\",",
+    "  \"story\": \"主な出来事 / 経緯の全文\",",
+    "  \"referrals\": [\"紹介先にチェックが入っている項目。次のうち該当するものだけ: " + CD.REFERRAL_ITEMS.join(" / ") + "\"],",
+    "  \"referralsOther\": \"紹介先の『その他』の内容\",",
+    "  \"facilityFee\": \"施設費用（家族払い / 生活保護）\",",
+    "  \"recoveryProgram\": \"リカバリーP（可 / 否）\",",
+    "  \"plan\": \"今後の方針 / 引き継ぎ事項の全文\"",
+    "}",
+    "",
+    "決まり:",
+    "- チェック項目は、チェックマークや○が実際に付いている項目だけを入れる",
+    "- 手書き文字は判読できる範囲で正確に書き写す。判読できない項目は推測せず空にする（story と plan は、判読できた部分だけを書く）",
+    "- 電話番号は数字とハイフンのまま書き写す",
+    "- 複数の画像がある場合は、全体を通して1枚のシートとして読み取る",
+    "- JSON以外の文字（説明文・前置き・コードフェンス）は付けない"
+  ].join("\n");
+};
+
+/* AIが返したJSONを、フォームに渡せるレコード形に正規化する。
+   選択肢に無い値は捨てて空欄にする（誤読をそのまま保存させないための歯止め）。 */
+CD.ocrToRecord = function (j) {
+  var rec = CD.emptyRecord();
+  if (!j || typeof j !== "object") return rec;
+  function str(v) {
+    if (v === null || v === undefined) return "";
+    if (typeof v === "number" && isFinite(v)) return String(v);
+    return String(v).trim();
+  }
+  function pick(v, allowed) {
+    var s = str(v);
+    return allowed.indexOf(s) >= 0 ? s : "";
+  }
+  function arr(v, allowed) {
+    var list = [];
+    if (Array.isArray(v)) list = v;
+    else if (typeof v === "string" && v) list = v.split(/[、,／\/]/);
+    var out = [];
+    list.forEach(function (x) {
+      var s = str(x);
+      if (s && allowed.indexOf(s) >= 0 && out.indexOf(s) < 0) out.push(s);
+    });
+    return out;
+  }
+  var YN = ["有", "無"];
+  /* 日付：YYYY-MM-DD / YYYY/M/D / YYYY年M月D日 を YYYY-MM-DD にそろえる */
+  var d = str(j.date), m;
+  if ((m = d.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/)) || (m = d.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日/))) {
+    rec.date = m[1] + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0");
+  }
+  rec.staff = str(j.staff);
+  rec.route = arr(j.route, CD.ROUTE_ITEMS);
+  rec.routeNet = pick(j.routeNet, CD.ROUTE_NET);
+  rec.routeOther = str(j.routeOther);
+  rec.callerName = str(j.callerName);
+  rec.relation = str(j.relation);
+  rec.callerAddress = str(j.callerAddress);
+  rec.phone = str(j.phone);
+  rec.partyName = str(j.partyName);
+  rec.gender = pick(j.gender, ["男", "女", "その他"]);
+  rec.partyAddress = str(j.partyAddress);
+  rec.age = str(j.age);
+  rec.familyStructure = str(j.familyStructure);
+  rec.livingSituation = str(j.livingSituation);
+  rec.targets = arr(j.targets, CD.TARGET_ITEMS);
+  rec.targetsOther = str(j.targetsOther);
+  rec.mainTarget = str(j.mainTarget);
+  rec.durationYears = str(j.durationYears);
+  rec.suicideRisk = pick(j.suicideRisk, YN);
+  rec.arrestStatus = pick(j.arrestStatus, YN);
+  rec.arrestCount = str(j.arrestCount);
+  rec.prisonStatus = pick(j.prisonStatus, YN);
+  rec.prisonCount = str(j.prisonCount);
+  rec.medicalStatus = pick(j.medicalStatus, YN);
+  rec.medicalDetail = str(j.medicalDetail);
+  rec.illnessStatus = pick(j.illnessStatus, YN);
+  rec.illnessDetail = str(j.illnessDetail);
+  rec.pdStatus = pick(j.pdStatus, YN);
+  rec.pdDetail = str(j.pdDetail);
+  rec.sexuality = pick(j.sexuality, ["異性", "同性", "両方"]);
+  CD.CONDITIONS.forEach(function (c) { rec[c.key] = pick(j[c.key], YN); });
+  rec.story = str(j.story);
+  rec.referrals = arr(j.referrals, CD.REFERRAL_ITEMS);
+  rec.referralsOther = str(j.referralsOther);
+  rec.facilityFee = pick(j.facilityFee, ["家族払い", "生活保護"]);
+  rec.recoveryProgram = pick(j.recoveryProgram, ["可", "否"]);
+  rec.plan = str(j.plan);
+  return rec;
+};
 /* === EXPORT LOGIC END === */
 </script>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, query, orderBy, onSnapshot, writeBatch }
+import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, query, orderBy, onSnapshot, writeBatch, getDoc, setDoc }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -773,6 +965,7 @@ if (auth) {
     if (user) {
       showApp(user);
       startListener();
+      loadSettings();
     } else {
       stopListener();
       showLogin();
@@ -834,9 +1027,13 @@ function renderList() {
       <td>${r.progress ? `<span class="badge progress-${esc(r.progress)}">${esc(r.progress)}</span>` : ""}</td>
       <td>${esc(r.outcome)}</td>
       <td>${esc(r.staff)}</td>
+      <td><button type="button" class="small quick-btn" data-id="${esc(r.id)}">進捗更新</button></td>
     </tr>`).join("");
   document.querySelectorAll("#listBody tr.row").forEach((tr) => {
     tr.addEventListener("click", () => openDetail(tr.getAttribute("data-id")));
+  });
+  document.querySelectorAll("#listBody .quick-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => { e.stopPropagation(); openQuick(btn.getAttribute("data-id")); });
   });
 }
 $("searchBox").addEventListener("input", renderList);
@@ -875,8 +1072,38 @@ function openDetail(id) {
     ["つなぎ先・関連課題", (r.links || []).join("、")], ["追加メモ", r.memo]
   ];
   $("detailBody").innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(yn(v))}</dd>`).join("");
+  $("d_progress").value = r.progress || "";
+  $("d_outcome").value = r.outcome || "";
+  $("detailQuickMsg").textContent = "";
   $("detailModal").classList.add("open");
 }
+$("detailQuickSaveBtn").addEventListener("click", async () => {
+  if (!detailId) return;
+  try {
+    await updateDoc(doc(fs, COLLECTION, detailId), {
+      progress: $("d_progress").value,
+      outcome: $("d_outcome").value.trim(),
+      updatedAt: new Date().toISOString()
+    });
+    $("detailQuickMsg").textContent = "保存しました。";
+  } catch (e) {
+    $("detailQuickMsg").textContent = "保存に失敗しました：" + e.message;
+  }
+});
+$("detailDupBtn").addEventListener("click", () => {
+  const r = records.find((x) => x.id === detailId);
+  if (!r) return;
+  $("detailModal").classList.remove("open");
+  openForm(null);
+  const copy = Object.assign({}, r);
+  delete copy.id; delete copy.createdAt; delete copy.updatedAt;
+  const today = new Date();
+  copy.date = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+  copy.progress = "対応中";
+  copy.outcome = "";
+  fillForm(copy);
+  $("formTitle").textContent = "新規登録（複製）";
+});
 $("detailCloseBtn").addEventListener("click", () => $("detailModal").classList.remove("open"));
 $("detailEditBtn").addEventListener("click", () => {
   $("detailModal").classList.remove("open");
@@ -1012,6 +1239,9 @@ function readForm() {
 function openForm(id) {
   editingId = id || null;
   $("formError").textContent = "";
+  $("ocrError").textContent = "";
+  $("ocrStatus").textContent = "";
+  $("aiBanner").classList.add("hidden");
   $("formTitle").textContent = id ? "記録を編集" : "新規登録";
   $("deleteBtn").classList.toggle("hidden", !id);
   if (id) {
@@ -1021,11 +1251,18 @@ function openForm(id) {
     $("recordForm").reset();
     const today = new Date();
     $("f_date").value = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+    /* 手間削減：前回使った担当・媒体を初期値にする（この端末にだけ記憶。名前のみで個人情報は保存しない） */
+    try {
+      const lastStaff = localStorage.getItem("cd_lastStaff");
+      if (lastStaff && !$("f_staff").value) $("f_staff").value = lastStaff;
+      const lastMedium = localStorage.getItem("cd_lastMedium");
+      if (lastMedium) $("f_medium").value = lastMedium;
+    } catch (e) {}
   }
   showView("form");
 }
 $("newBtn").addEventListener("click", () => openForm(null));
-$("cancelBtn").addEventListener("click", () => showView("list"));
+$("cancelBtn").addEventListener("click", () => { $("aiBanner").classList.add("hidden"); showView("list"); });
 $("deleteBtn").addEventListener("click", async () => {
   if (!editingId) return;
   if (!confirm("この記録を完全に削除しますか？復元できません。")) return;
@@ -1050,7 +1287,12 @@ $("recordForm").addEventListener("submit", async (e) => {
       data.createdAt = new Date().toISOString();
       await addDoc(collection(fs, COLLECTION), data);
     }
+    try {
+      if (data.staff) localStorage.setItem("cd_lastStaff", data.staff);
+      if (data.medium) localStorage.setItem("cd_lastMedium", data.medium);
+    } catch (e) {}
     editingId = null;
+    $("aiBanner").classList.add("hidden");
     showView("list");
   } catch (err) {
     $("formError").textContent = "保存に失敗しました：" + err.message;
@@ -1151,6 +1393,203 @@ $("importJsonFile").addEventListener("change", async (e) => {
     $("dataError").textContent = "JSON読み込みに失敗しました：" + err.message;
   }
 });
+
+/* ================================================================
+   進捗・着地点のクイック更新（一覧から直接）
+   ================================================================ */
+let quickId = null;
+function openQuick(id) {
+  const r = records.find((x) => x.id === id);
+  if (!r) return;
+  quickId = id;
+  $("quickTarget").textContent = (r.date || "") + "　" + (r.callerName || "（相談者未記入）") + " / 当事者：" + (r.partyName || "―");
+  $("q_progress").value = r.progress || "";
+  $("q_outcome").value = r.outcome || "";
+  $("quickError").textContent = "";
+  $("quickModal").classList.add("open");
+}
+$("quickCloseBtn").addEventListener("click", () => $("quickModal").classList.remove("open"));
+$("quickSaveBtn").addEventListener("click", async () => {
+  if (!quickId) return;
+  try {
+    await updateDoc(doc(fs, COLLECTION, quickId), {
+      progress: $("q_progress").value,
+      outcome: $("q_outcome").value.trim(),
+      updatedAt: new Date().toISOString()
+    });
+    quickId = null;
+    $("quickModal").classList.remove("open");
+  } catch (e) {
+    $("quickError").textContent = "保存に失敗しました：" + e.message;
+  }
+});
+
+/* ================================================================
+   設定（Gemini APIキー）：Firestore の settings/app に保存し、
+   共有アカウントでログインした全職員のアプリから使う。
+   キーはコード・localStorageには保存しない。
+   ================================================================ */
+const SETTINGS_DOC = () => doc(fs, "settings", "app");
+let appSettings = { geminiApiKey: "", geminiModel: "gemini-2.5-flash" };
+let settingsLoaded = false;
+async function loadSettings() {
+  if (!fs) return;
+  try {
+    const snap = await getDoc(SETTINGS_DOC());
+    if (snap.exists()) {
+      const d = snap.data() || {};
+      if (typeof d.geminiApiKey === "string") appSettings.geminiApiKey = d.geminiApiKey;
+      if (typeof d.geminiModel === "string" && d.geminiModel) appSettings.geminiModel = d.geminiModel;
+    }
+  } catch (e) {
+    console.error("settings load error", e);
+  }
+  settingsLoaded = true;
+}
+function openSettings() {
+  $("set_geminiKey").value = appSettings.geminiApiKey || "";
+  $("set_geminiModel").value = appSettings.geminiModel || "gemini-2.5-flash";
+  $("settingsError").textContent = "";
+  $("settingsMsg").textContent = appSettings.geminiApiKey ? "APIキーは登録済みです。" : "APIキーはまだ登録されていません。";
+  $("settingsModal").classList.add("open");
+}
+$("settingsBtn").addEventListener("click", openSettings);
+$("settingsCloseBtn").addEventListener("click", () => $("settingsModal").classList.remove("open"));
+$("settingsSaveBtn").addEventListener("click", async () => {
+  const key = $("set_geminiKey").value.trim();
+  const model = $("set_geminiModel").value.trim() || "gemini-2.5-flash";
+  $("settingsError").textContent = "";
+  try {
+    await setDoc(SETTINGS_DOC(), { geminiApiKey: key, geminiModel: model, updatedAt: new Date().toISOString() }, { merge: true });
+    appSettings = { geminiApiKey: key, geminiModel: model };
+    settingsLoaded = true;
+    $("settingsMsg").textContent = "保存しました。全職員のアプリで使えるようになります。";
+  } catch (e) {
+    $("settingsError").textContent = "保存に失敗しました：" + e.message;
+  }
+});
+
+/* ================================================================
+   写真・PDF読み取り（Geminiへ直接送信。画像は保存しない）
+   ================================================================ */
+const OCR_MAX_EDGE = 1600; // 送信前の画像の長辺上限px
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => { const s = String(fr.result || ""); resolve(s.slice(s.indexOf(",") + 1)); };
+    fr.onerror = reject;
+    fr.readAsDataURL(blob);
+  });
+}
+async function fileToInlinePart(file) {
+  const name = (file.name || "").toLowerCase();
+  if (file.type === "application/pdf" || name.endsWith(".pdf")) {
+    return { inlineData: { mimeType: "application/pdf", data: await blobToBase64(file) } };
+  }
+  if (!/^image\//.test(file.type || "")) throw new Error("対応していないファイルです：" + (file.name || ""));
+  /* 画像は長辺1600pxに縮小してJPEG化（通信量と読み取りコストの節約） */
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = reject;
+      im.src = url;
+    });
+    const scale = Math.min(1, OCR_MAX_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!blob) throw new Error("画像の変換に失敗しました：" + (file.name || ""));
+    return { inlineData: { mimeType: "image/jpeg", data: await blobToBase64(blob) } };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+function extractGeminiText(json) {
+  if (!json || !Array.isArray(json.candidates) || !json.candidates.length) return "";
+  const cand = json.candidates[0];
+  if (!cand || !cand.content || !Array.isArray(cand.content.parts)) return "";
+  return cand.content.parts.map((p) => (p && typeof p.text === "string") ? p.text : "").join("\n").trim();
+}
+/* 読み取り後に既存の自動補助（主な対象の候補・逮捕歴→つなぎ先）も効かせる */
+function applyAutoHelpers() {
+  const checked = getChecks("targets");
+  if (checked.length && !$("f_mainTarget").value.trim()) {
+    $("f_mainTarget").value = CD.TARGET_TO_MAIN[checked[0]] || "";
+  }
+  if (getRadio("arrestStatus") === "有") {
+    const box = document.querySelector('input[name="links"][value="逮捕・勾留"]');
+    if (box) box.checked = true;
+  }
+}
+async function runOcr(files) {
+  $("ocrError").textContent = "";
+  if (!settingsLoaded) await loadSettings();
+  if (!appSettings.geminiApiKey) {
+    $("ocrError").textContent = "Gemini APIキーが未設定です。先に「設定（AI読み取り）」からキーを登録してください。";
+    openSettings();
+    return;
+  }
+  if (editingId && !confirm("編集中の内容を、読み取り結果で上書きしますか？")) return;
+  $("ocrStatus").textContent = "読み取り中…（写真の枚数によっては少し時間がかかります）";
+  try {
+    const parts = [{ text: CD.buildOcrPrompt() }];
+    for (const f of files) parts.push(await fileToInlinePart(f));
+    const model = appSettings.geminiModel || "gemini-2.5-flash";
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(appSettings.geminiApiKey), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 8192, responseMimeType: "application/json" }
+      })
+    });
+    if (!res.ok) {
+      let detail = "";
+      try { const ej = await res.json(); detail = (ej && ej.error && ej.error.message) || ""; } catch (e) {}
+      if (res.status === 400) throw new Error("読み取りできませんでした（リクエストエラー）。写真が大きすぎる場合は枚数を分けてお試しください。" + (detail ? "：" + detail : ""));
+      if (res.status === 401 || res.status === 403) throw new Error("APIキーが無効です。「設定（AI読み取り）」でキーを確認してください。");
+      if (res.status === 429) throw new Error("AIの利用上限に達しました。しばらく待ってから再度お試しください（上限時は読み取りが止まるだけで、料金はかかりません）。");
+      throw new Error("AI読み取りに失敗しました（HTTP " + res.status + "）" + (detail ? "：" + detail : ""));
+    }
+    const text = extractGeminiText(await res.json());
+    if (!text) throw new Error("AIから読み取り結果が返りませんでした。写真を撮り直して再度お試しください。");
+    let parsed;
+    try {
+      parsed = JSON.parse(text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
+    } catch (e) {
+      throw new Error("読み取り結果を解釈できませんでした。写真を撮り直すか、手入力でお願いします。");
+    }
+    const rec = CD.ocrToRecord(parsed);
+    if (!rec.date) {
+      const today = new Date();
+      rec.date = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+    }
+    fillForm(rec);
+    applyAutoHelpers();
+    $("aiBanner").classList.remove("hidden");
+    $("ocrStatus").textContent = "読み取りが完了しました。下書きを確認・修正してから保存してください。";
+    window.scrollTo(0, 0);
+  } catch (e) {
+    $("ocrStatus").textContent = "";
+    $("ocrError").textContent = (e && e.message) ? e.message : "読み取りに失敗しました。手入力でお願いします。";
+  }
+}
+$("ocrBtn").addEventListener("click", () => $("ocrFile").click());
+$("ocrFile").addEventListener("change", (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = "";
+  if (files.length) runOcr(files);
+});
+$("photoNewBtn").addEventListener("click", () => {
+  openForm(null);
+  $("ocrFile").click();
+});
+$("aiBannerClose").addEventListener("click", () => $("aiBanner").classList.add("hidden"));
 </script>
 </body>
 </html>
