@@ -772,14 +772,20 @@ CD.buildOcrPrompt = function () {
     "  \"referralsOther\": \"紹介先の『その他』の内容\",",
     "  \"facilityFee\": \"施設費用（家族払い / 生活保護）\",",
     "  \"recoveryProgram\": \"リカバリーP（可 / 否）\",",
-    "  \"plan\": \"今後の方針 / 引き継ぎ事項の全文\"",
+    "  \"plan\": \"今後の方針 / 引き継ぎ事項の全文\",",
+    "  \"uncertain\": [\"読み取りに自信がない項目の日本語名（例: 当事者のお名前 / 電話番号 / 逮捕歴の回数）。自信がある項目は入れない。なければ空配列\"]",
     "}",
     "",
     "決まり:",
-    "- チェック項目は、チェックマークや○が実際に付いている項目だけを入れる",
+    "- 項目ごとに、シート上の見出しと記入欄の位置を確認してから読み取る（欄の取り違えをしない）",
+    "- チェック項目は、チェックマーク・レ点・○・塗りつぶし等の印が実際に付いている項目だけを入れる。印刷文字だけの項目は入れない",
+    "- 有 / 無などの二択は、○や印で選ばれている方だけを返す。両方に印がある、または判別できない場合は \"\" にして、その項目名を uncertain に入れる",
+    "- 人名・住所の漢字は一字ずつ丁寧に読み取る。自信のない字がある項目は、最も可能性が高い読みを入れつつ、その項目名を uncertain に入れる",
+    "- 数字（電話番号・年齢・回数・依存期間・日付）は桁数を意識して読み直す。1と7、3と8、0と6、5と3など読み違えやすい数字は特に注意する",
     "- 手書き文字は判読できる範囲で正確に書き写す。判読できない項目は推測せず空にする（story と plan は、判読できた部分だけを書く）",
     "- 電話番号は数字とハイフンのまま書き写す",
     "- 複数の画像がある場合は、全体を通して1枚のシートとして読み取る",
+    "- 最後に、返そうとしている内容を画像全体と見比べて、明らかな誤読・欄の取り違えがないか自己確認してから返す",
     "- JSON以外の文字（説明文・前置き・コードフェンス）は付けない"
   ].join("\n");
 };
@@ -852,6 +858,11 @@ CD.ocrToRecord = function (j) {
   rec.facilityFee = pick(j.facilityFee, ["家族払い", "生活保護"]);
   rec.recoveryProgram = pick(j.recoveryProgram, ["可", "否"]);
   rec.plan = str(j.plan);
+  rec.uncertain = [];
+  if (Array.isArray(j.uncertain)) j.uncertain.forEach(function (x) {
+    var s = str(x);
+    if (s && rec.uncertain.indexOf(s) < 0) rec.uncertain.push(s);
+  });
   return rec;
 };
 /* === EXPORT LOGIC END === */
@@ -1473,7 +1484,7 @@ $("settingsSaveBtn").addEventListener("click", async () => {
 /* ================================================================
    写真・PDF読み取り（Geminiへ直接送信。画像は保存しない）
    ================================================================ */
-const OCR_MAX_EDGE = 1600; // 送信前の画像の長辺上限px
+const OCR_MAX_EDGE = 3000; // 送信前の画像の長辺上限px（手書きの読み取り精度を優先）
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
     const fr = new FileReader();
@@ -1488,7 +1499,7 @@ async function fileToInlinePart(file) {
     return { inlineData: { mimeType: "application/pdf", data: await blobToBase64(file) } };
   }
   if (!/^image\//.test(file.type || "")) throw new Error("対応していないファイルです：" + (file.name || ""));
-  /* 画像は長辺1600pxに縮小してJPEG化（通信量と読み取りコストの節約） */
+  /* 画像は長辺3000pxまで縮小してJPEG化（小さな手書き文字が潰れないよう解像度を確保） */
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((resolve, reject) => {
@@ -1503,7 +1514,7 @@ async function fileToInlinePart(file) {
     const canvas = document.createElement("canvas");
     canvas.width = w; canvas.height = h;
     canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.95));
     if (!blob) throw new Error("画像の変換に失敗しました：" + (file.name || ""));
     return { inlineData: { mimeType: "image/jpeg", data: await blobToBase64(blob) } };
   } finally {
@@ -1573,7 +1584,8 @@ async function runOcr(files) {
     fillForm(rec);
     applyAutoHelpers();
     $("aiBanner").classList.remove("hidden");
-    $("ocrStatus").textContent = "読み取りが完了しました。下書きを確認・修正してから保存してください。";
+    const unc = (rec.uncertain || []).filter(Boolean);
+    $("ocrStatus").textContent = "読み取りが完了しました。下書きを確認・修正してから保存してください。" + (unc.length ? "特に確認してほしい項目：" + unc.join("、") : "");
     window.scrollTo(0, 0);
   } catch (e) {
     $("ocrStatus").textContent = "";
