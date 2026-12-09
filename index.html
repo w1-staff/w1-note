@@ -348,7 +348,7 @@
     <p class="hint">写真・PDF読み取りに使う Google Gemini のAPIキーを登録します。キーはFirestoreに保存され、共有アカウントでログインした職員だけが読み書きできます（公開コードには含まれません）。取得手順は README.md をご覧ください。</p>
     <p class="error">【重要】登録できるのは、課金設定済み（有料プラン）のプロジェクトのキーだけです。無料枠のキーは、送信した内容がGoogleの製品改善に使われる場合があるため、個人情報保護の観点から使用禁止です。広報活動記録アプリで使っている課金済みプロジェクトのキーは、そのまま使えます。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiKey">Gemini APIキー</label><input type="password" id="set_geminiKey" autocomplete="off" placeholder="未設定"></div>
-    <div class="field" style="margin-bottom:12px;"><label for="set_geminiModel">使用モデル</label><input type="text" id="set_geminiModel" placeholder="gemini-2.5-flash"></div>
+    <div class="field" style="margin-bottom:12px;"><label for="set_geminiModel">使用モデル</label><input type="text" id="set_geminiModel" placeholder="gemini-3.5-flash"></div>
     <p class="error" id="settingsError"></p>
     <p class="hint" id="settingsMsg"></p>
     <div class="form-actions">
@@ -1431,7 +1431,7 @@ $("quickSaveBtn").addEventListener("click", async () => {
    キーはコード・localStorageには保存しない。
    ================================================================ */
 const SETTINGS_DOC = () => doc(fs, "settings", "app");
-let appSettings = { geminiApiKey: "", geminiModel: "gemini-2.5-flash" };
+let appSettings = { geminiApiKey: "", geminiModel: "gemini-3.5-flash" };
 let settingsLoaded = false;
 async function loadSettings() {
   if (!fs) return;
@@ -1449,7 +1449,7 @@ async function loadSettings() {
 }
 function openSettings() {
   $("set_geminiKey").value = appSettings.geminiApiKey || "";
-  $("set_geminiModel").value = appSettings.geminiModel || "gemini-2.5-flash";
+  $("set_geminiModel").value = appSettings.geminiModel || "gemini-3.5-flash";
   $("settingsError").textContent = "";
   $("settingsMsg").textContent = appSettings.geminiApiKey ? "APIキーは登録済みです。" : "APIキーはまだ登録されていません。";
   $("settingsModal").classList.add("open");
@@ -1458,7 +1458,7 @@ $("settingsBtn").addEventListener("click", openSettings);
 $("settingsCloseBtn").addEventListener("click", () => $("settingsModal").classList.remove("open"));
 $("settingsSaveBtn").addEventListener("click", async () => {
   const key = $("set_geminiKey").value.trim();
-  const model = $("set_geminiModel").value.trim() || "gemini-2.5-flash";
+  const model = $("set_geminiModel").value.trim() || "gemini-3.5-flash";
   $("settingsError").textContent = "";
   try {
     await setDoc(SETTINGS_DOC(), { geminiApiKey: key, geminiModel: model, updatedAt: new Date().toISOString() }, { merge: true });
@@ -1540,7 +1540,7 @@ async function runOcr(files) {
   try {
     const parts = [{ text: CD.buildOcrPrompt() }];
     for (const f of files) parts.push(await fileToInlinePart(f));
-    const model = appSettings.geminiModel || "gemini-2.5-flash";
+    const model = appSettings.geminiModel || "gemini-3.5-flash";
     const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(appSettings.geminiApiKey), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
