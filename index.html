@@ -104,14 +104,14 @@
     <h1>相談ダイヤル記録</h1>
     <div class="spacer"></div>
     <span class="user" id="userEmail"></span>
-    <button class="ghost small hidden" id="settingsBtn">設定（AI読み取り）</button>
+    <button class="ghost small" id="settingsBtn">設定（AI読み取り）</button>
     <button class="ghost small" id="logoutBtn">ログアウト</button>
   </header>
   <main>
     <!-- 一覧 -->
     <section id="listView">
       <div class="toolbar">
-        <button class="primary hidden" id="photoNewBtn">📷 写真から新規登録</button>
+        <button class="primary" id="photoNewBtn">📷 写真から新規登録</button>
         <button id="newBtn">＋ 新規登録（手入力）</button>
         <input type="search" id="searchBox" placeholder="相談者・当事者・担当・対象・地域・経緯で検索">
         <select id="progressFilter">
@@ -157,7 +157,7 @@
     <!-- 入力フォーム -->
     <section id="formView" class="hidden">
       <h2 id="formTitle" style="font-size:18px;">新規登録</h2>
-      <div class="card ocr-panel hidden">
+      <div class="card ocr-panel">
         <h3>📷 写真・PDFから読み取る</h3>
         <p class="hint">記入済みの相談ダイアルシートの写真（複数枚まとめて選択可）またはPDFを選ぶと、AIが読み取って下のフォームに下書きを入れます。<strong>読み取り結果は自動保存されません。</strong>内容を確認・修正してから「保存する」を押してください。写真は読み取りに使うだけで、アプリには保存されません。</p>
         <div class="toolbar" style="margin-bottom:0;">
@@ -346,6 +346,7 @@
   <div class="modal" style="max-width:560px;">
     <h2>設定（AI読み取り）</h2>
     <p class="hint">写真・PDF読み取りに使う Google Gemini のAPIキーを登録します。キーはFirestoreに保存され、共有アカウントでログインした職員だけが読み書きできます（公開コードには含まれません）。取得手順は README.md をご覧ください。</p>
+    <p class="error">【重要】登録できるのは、課金設定済み（有料プラン）のプロジェクトのキーだけです。無料枠のキーは、送信した内容がGoogleの製品改善に使われる場合があるため、個人情報保護の観点から使用禁止です。広報活動記録アプリで使っている課金済みプロジェクトのキーは、そのまま使えます。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiKey">Gemini APIキー</label><input type="password" id="set_geminiKey" autocomplete="off" placeholder="未設定"></div>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiModel">使用モデル</label><input type="text" id="set_geminiModel" placeholder="gemini-2.5-flash"></div>
     <p class="error" id="settingsError"></p>
