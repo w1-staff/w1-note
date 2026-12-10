@@ -106,13 +106,30 @@
   </div>
 </div>
 
+<!-- ============ 閲覧ロック画面（二重パスワード） ============ -->
+<div id="lockView" class="login-wrap hidden">
+  <div class="card">
+    <h1 style="font-size:20px; margin-top:0;">記録の閲覧ロック</h1>
+    <p class="hint">相談記録を見るには、閲覧パスワードを入力してください。</p>
+    <div class="field" style="margin-bottom:12px;">
+      <label for="lockPassword">閲覧パスワード</label>
+      <input type="password" id="lockPassword" autocomplete="off">
+    </div>
+    <p class="error" id="lockError"></p>
+    <button class="primary" id="lockBtn" style="width:100%;">ロックを解除する</button>
+    <div class="form-actions" style="margin-top:12px;">
+      <button id="lockLogoutBtn">ログアウト</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ アプリ本体 ============ -->
 <div id="appView" class="hidden">
   <header class="app-header">
     <h1>相談ダイヤル記録</h1>
     <div class="spacer"></div>
     <span class="user" id="userEmail"></span>
-    <button class="ghost small" id="settingsBtn">設定（AI読み取り）</button>
+    <button class="ghost small" id="settingsBtn">設定</button>
     <button class="ghost small" id="logoutBtn">ログアウト</button>
   </header>
   <main>
@@ -361,6 +378,9 @@
     <h2 style="margin-top:20px;">設定（Excel書き出し）</h2>
     <p class="hint">Excel書き出し用パスワードを登録すると、「Excel書き出し」で作るファイルがパスワード付き（暗号化）になります。ファイルを開く時に、ここで登録したパスワードが必要です。パスワードはFirestoreに保存され、共有アカウントでログインした職員だけが読み書きできます（公開コードには含まれません）。空欄にすると、パスワードなしで書き出します。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_excelPw">Excel書き出し用パスワード</label><input type="password" id="set_excelPw" autocomplete="off" placeholder="未設定"></div>
+    <h2 style="margin-top:20px;">設定（閲覧ロック／二重パスワード）</h2>
+    <p class="hint">閲覧パスワードを登録すると、ログインした後、相談記録の一覧・詳細を見る前にこのパスワードの入力が必要になります（ログインとは別の二重の入口）。空欄にすると、ロックはかかりません。忘れた場合は、Firebaseコンソールの Firestore「settings/app」から viewPassword の値を削除すると解除できます。</p>
+    <div class="field" style="margin-bottom:12px;"><label for="set_viewPw">閲覧パスワード</label><input type="password" id="set_viewPw" autocomplete="off" placeholder="未設定"></div>
     <p class="error" id="settingsError"></p>
     <p class="hint" id="settingsMsg"></p>
     <div class="form-actions">
@@ -1048,14 +1068,40 @@ $("mainTargetList").innerHTML = CD.MAIN_TARGET_SUGGESTIONS.map((s) => `<option v
 /* ---------- 認証 ---------- */
 function showLogin(msg) {
   $("appView").classList.add("hidden");
+  $("lockView").classList.add("hidden");
   $("loginView").classList.remove("hidden");
   if (msg) $("loginError").textContent = msg;
 }
 function showApp(user) {
   $("loginView").classList.add("hidden");
+  $("lockView").classList.add("hidden");
   $("appView").classList.remove("hidden");
   $("userEmail").textContent = user.email || "";
 }
+/* 閲覧ロック（二重パスワード）：ログイン後、記録を見る前に別パスワードを求める */
+const VIEW_UNLOCK_KEY = "cd_view_unlocked";
+function viewLockNeeded() {
+  return !!(appSettings.viewPassword) && sessionStorage.getItem(VIEW_UNLOCK_KEY) !== "1";
+}
+function showLock() {
+  $("loginView").classList.add("hidden");
+  $("appView").classList.add("hidden");
+  $("lockView").classList.remove("hidden");
+  $("lockError").textContent = "";
+  $("lockPassword").value = "";
+}
+let currentUser = null;
+function tryUnlock() {
+  if ($("lockPassword").value === appSettings.viewPassword) {
+    sessionStorage.setItem(VIEW_UNLOCK_KEY, "1");
+    if (currentUser) { showApp(currentUser); startListener(); }
+  } else {
+    $("lockError").textContent = "閲覧パスワードが違います。";
+  }
+}
+$("lockBtn").addEventListener("click", tryUnlock);
+$("lockPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
+$("lockLogoutBtn").addEventListener("click", () => signOut(auth));
 const STAFF_EMAIL = "staff@oneness-consultation.app"; // 共有アカウント（ログイン画面では入力不要）
 $("loginBtn").addEventListener("click", async () => {
   const email = STAFF_EMAIL;
@@ -1075,12 +1121,18 @@ $("loginPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") $
 $("logoutBtn").addEventListener("click", () => signOut(auth));
 
 if (auth) {
-  onAuthStateChanged(auth, (user) => {
+  onAuthStateChanged(auth, async (user) => {
+    currentUser = user;
     if (user) {
-      showApp(user);
-      startListener();
-      loadSettings();
+      await loadSettings();
+      if (viewLockNeeded()) {
+        showLock();
+      } else {
+        showApp(user);
+        startListener();
+      }
     } else {
+      sessionStorage.removeItem(VIEW_UNLOCK_KEY);
       stopListener();
       showLogin();
     }
@@ -1562,7 +1614,7 @@ $("quickSaveBtn").addEventListener("click", async () => {
    キーはコード・localStorageには保存しない。
    ================================================================ */
 const SETTINGS_DOC = () => doc(fs, "settings", "app");
-let appSettings = { geminiApiKey: "", geminiModel: "gemini-3.5-flash", excelPassword: "" };
+let appSettings = { geminiApiKey: "", geminiModel: "gemini-3.5-flash", excelPassword: "", viewPassword: "" };
 let settingsLoaded = false;
 async function loadSettings() {
   if (!fs) return;
@@ -1573,6 +1625,7 @@ async function loadSettings() {
       if (typeof d.geminiApiKey === "string") appSettings.geminiApiKey = d.geminiApiKey;
       if (typeof d.geminiModel === "string" && d.geminiModel) appSettings.geminiModel = d.geminiModel;
       if (typeof d.excelPassword === "string") appSettings.excelPassword = d.excelPassword;
+      if (typeof d.viewPassword === "string") appSettings.viewPassword = d.viewPassword;
     }
   } catch (e) {
     console.error("settings load error", e);
@@ -1583,6 +1636,7 @@ function openSettings() {
   $("set_geminiKey").value = appSettings.geminiApiKey || "";
   $("set_geminiModel").value = appSettings.geminiModel || "gemini-3.5-flash";
   $("set_excelPw").value = appSettings.excelPassword || "";
+  $("set_viewPw").value = appSettings.viewPassword || "";
   $("settingsError").textContent = "";
   $("settingsMsg").textContent = appSettings.geminiApiKey ? "APIキーは登録済みです。" : "APIキーはまだ登録されていません。";
   $("settingsModal").classList.add("open");
@@ -1593,10 +1647,11 @@ $("settingsSaveBtn").addEventListener("click", async () => {
   const key = $("set_geminiKey").value.trim();
   const model = $("set_geminiModel").value.trim() || "gemini-3.5-flash";
   const excelPw = $("set_excelPw").value;
+  const viewPw = $("set_viewPw").value;
   $("settingsError").textContent = "";
   try {
-    await setDoc(SETTINGS_DOC(), { geminiApiKey: key, geminiModel: model, excelPassword: excelPw, updatedAt: new Date().toISOString() }, { merge: true });
-    appSettings = { geminiApiKey: key, geminiModel: model, excelPassword: excelPw };
+    await setDoc(SETTINGS_DOC(), { geminiApiKey: key, geminiModel: model, excelPassword: excelPw, viewPassword: viewPw, updatedAt: new Date().toISOString() }, { merge: true });
+    appSettings = { geminiApiKey: key, geminiModel: model, excelPassword: excelPw, viewPassword: viewPw };
     settingsLoaded = true;
     $("settingsMsg").textContent = "保存しました。全職員のアプリで使えるようになります。";
   } catch (e) {
