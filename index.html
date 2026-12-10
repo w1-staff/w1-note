@@ -47,14 +47,6 @@
   table.list th { background: #eef2fa; font-size: 13px; }
   table.list tr.row { cursor: pointer; }
   table.list tr.row:hover { background: #f6f9ff; }
-  .gridwrap { overflow: auto; max-height: 70vh; }
-  table.grid { border-collapse: collapse; font-size: 13px; white-space: nowrap; }
-  table.grid th, table.grid td { border: 1px solid var(--border); padding: 5px 8px; text-align: left; }
-  table.grid thead th { background: #eef2fa; position: sticky; top: 0; z-index: 1; }
-  table.grid tbody tr { cursor: pointer; }
-  table.grid tbody tr:hover { background: #f6f9ff; }
-  table.grid td.note { white-space: normal; min-width: 220px; max-width: 340px; }
-  .view-toggle button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
   .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #e8eefb; color: var(--accent-dark); white-space: nowrap; }
   .badge.progress-対応中 { background: #fff3cd; color: #7a5b00; }
   .badge.progress-フォローアップ中 { background: #d1ecf1; color: #0c5460; }
@@ -138,13 +130,9 @@
           <option>フラワー依頼</option>
         </select>
         <select id="staffFilter"><option value="">担当：すべて</option></select>
-        <span class="view-toggle">
-          <button type="button" id="viewNormalBtn" class="small active">通常表示</button>
-          <button type="button" id="viewGridBtn" class="small">一覧表（Excel風）</button>
-        </span>
         <span class="count" id="listCount"></span>
       </div>
-      <div class="card" id="normalCard" style="padding:6px 12px;">
+      <div class="card" style="padding:6px 12px;">
         <table class="list">
           <thead>
             <tr><th style="width:92px;">受付日</th><th>相談者 / 当事者</th><th style="width:130px;">対象</th><th style="width:110px;">進捗</th><th style="width:150px;">最終的な着地点</th><th style="width:76px;">担当</th><th style="width:86px;"></th></tr>
@@ -152,15 +140,6 @@
           <tbody id="listBody"></tbody>
         </table>
         <p class="hint" id="emptyMsg" style="padding:10px 4px;">記録がありません。「＋ 新規登録」から追加してください。</p>
-      </div>
-      <div class="card hidden" id="gridCard" style="padding:6px;">
-        <div class="gridwrap">
-          <table class="grid">
-            <thead id="gridHead"></thead>
-            <tbody id="gridBody"></tbody>
-          </table>
-        </div>
-        <p class="hint" style="padding:8px 4px 2px;">実績DBの「データ」シートと同じ並びです。行を押すと詳細が開きます。この画面もログインした人だけが見られます。</p>
       </div>
 
       <div class="card">
@@ -176,6 +155,7 @@
         <p class="hint">
           「Excel書き出し」は、既存の相談ダイヤル実績DBと同じ形式（データ／集計／入力ガイドの3シート）でダウンロードします。
           集計シートの数式も入るので、そのまま実績集計に使えます。<br>
+          設定画面で「Excel書き出し用パスワード」を登録しておくと、書き出すファイルがパスワード付き（暗号化）になり、開く時にパスワードが必要になります。<br>
           「既存Excelを取り込む」は、移行時に一度だけ使う想定です。同じファイルを2回取り込むと重複登録されるのでご注意ください。
         </p>
         <p class="error" id="dataError"></p>
@@ -378,6 +358,9 @@
     <p class="error">【重要】登録できるのは、課金設定済み（有料プラン）のプロジェクトのキーだけです。無料枠のキーは、送信した内容がGoogleの製品改善に使われる場合があるため、個人情報保護の観点から使用禁止です。広報活動記録アプリで使っている課金済みプロジェクトのキーは、そのまま使えます。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiKey">Gemini APIキー</label><input type="password" id="set_geminiKey" autocomplete="off" placeholder="未設定"></div>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiModel">使用モデル</label><input type="text" id="set_geminiModel" placeholder="gemini-3.5-flash"></div>
+    <h2 style="margin-top:20px;">設定（Excel書き出し）</h2>
+    <p class="hint">Excel書き出し用パスワードを登録すると、「Excel書き出し」で作るファイルがパスワード付き（暗号化）になります。ファイルを開く時に、ここで登録したパスワードが必要です。パスワードはFirestoreに保存され、共有アカウントでログインした職員だけが読み書きできます（公開コードには含まれません）。空欄にすると、パスワードなしで書き出します。</p>
+    <div class="field" style="margin-bottom:12px;"><label for="set_excelPw">Excel書き出し用パスワード</label><input type="password" id="set_excelPw" autocomplete="off" placeholder="未設定"></div>
     <p class="error" id="settingsError"></p>
     <p class="hint" id="settingsMsg"></p>
     <div class="form-actions">
@@ -895,6 +878,96 @@ CD.ocrToRecord = function (j) {
   return rec;
 };
 /* === EXPORT LOGIC END === */
+
+/* ================================================================
+   Excelパスワード保護（OOXML Agile Encryption: AES-256 + SHA-512）
+   書き出したxlsx全体を、Excelで開く時にパスワードを要求する形式に
+   暗号化する。実装はMS-OFFCRYPTO仕様に基づき、参照実装
+   （msoffcrypto-tool）で復号できることを検証済み。
+   ================================================================ */
+CD.encryptXlsx = async function (plain, password) {
+  const subtle = window.crypto.subtle;
+  const BLK = {
+    vIn: [0xFE, 0xA7, 0xD2, 0x76, 0x3B, 0x4B, 0x9E, 0x79],
+    vHash: [0xD7, 0xAA, 0x0F, 0x6D, 0x30, 0x61, 0x34, 0x4E],
+    kVal: [0x14, 0x6E, 0x0B, 0xE7, 0xAB, 0xAC, 0xD0, 0xD6],
+    int1: [0x5F, 0xB2, 0xAD, 0x01, 0x0C, 0xB9, 0xE1, 0xF6],
+    int2: [0xA0, 0x67, 0x7F, 0x02, 0xB2, 0x2C, 0x84, 0x33]
+  };
+  const SPIN = 100000, SEG = 4096;
+  const cat = function () {
+    let n = 0; for (const a of arguments) n += a.length;
+    const out = new Uint8Array(n); let o = 0;
+    for (const a of arguments) { out.set(a, o); o += a.length; }
+    return out;
+  };
+  const le32 = (n) => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n, true); return b; };
+  const le64 = (n) => { const b = new Uint8Array(8); new DataView(b.buffer).setBigUint64(0, BigInt(n), true); return b; };
+  const u16 = (s) => { const o = new Uint8Array(s.length * 2); for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); o[i * 2] = c & 255; o[i * 2 + 1] = c >> 8; } return o; };
+  const b64 = (bytes) => { let s = ""; bytes.forEach((b) => (s += String.fromCharCode(b))); return btoa(s); };
+  const sha = async (d) => new Uint8Array(await subtle.digest("SHA-512", d));
+  const aes = async (key, iv, data) => {
+    const k = await subtle.importKey("raw", key, { name: "AES-CBC" }, false, ["encrypt"]);
+    const out = new Uint8Array(await subtle.encrypt({ name: "AES-CBC", iv }, k, cat(data, new Uint8Array(16))));
+    return out.slice(0, data.length); // WebCryptoのPKCS7パディング分を切り捨てる（入力は16の倍数）
+  };
+  const rnd = (n) => window.crypto.getRandomValues(new Uint8Array(n));
+
+  const keyDataSalt = rnd(16), pwSalt = rnd(16), secretKey = rnd(32);
+  // パスワードの反復ハッシュは1回だけ計算し、3用途の鍵を導出する
+  let h = await sha(cat(pwSalt, u16(password)));
+  for (let i = 0; i < SPIN; i++) h = await sha(cat(le32(i), h));
+  const key1 = (await sha(cat(h, new Uint8Array(BLK.vIn)))).slice(0, 32);
+  const key2 = (await sha(cat(h, new Uint8Array(BLK.vHash)))).slice(0, 32);
+  const key3 = (await sha(cat(h, new Uint8Array(BLK.kVal)))).slice(0, 32);
+  const verifierInput = rnd(16);
+  const encVIn = await aes(key1, pwSalt, verifierInput);
+  const encVHash = await aes(key2, pwSalt, await sha(verifierInput));
+  const encKVal = await aes(key3, pwSalt, secretKey);
+
+  const parts = [le64(plain.length)];
+  for (let i = 0, off = 0; off < plain.length; i++, off += SEG) {
+    let seg = plain.slice(off, Math.min(off + SEG, plain.length));
+    if (seg.length % 16) { const p = new Uint8Array(Math.ceil(seg.length / 16) * 16); p.set(seg); seg = p; }
+    const iv = (await sha(cat(keyDataSalt, le32(i)))).slice(0, 16);
+    parts.push(await aes(secretKey, iv, seg));
+  }
+  const encPkg = cat.apply(null, parts);
+
+  const hmacSalt = rnd(64);
+  const iv1 = (await sha(cat(keyDataSalt, new Uint8Array(BLK.int1)))).slice(0, 16);
+  const iv2 = (await sha(cat(keyDataSalt, new Uint8Array(BLK.int2)))).slice(0, 16);
+  const encHmacKey = await aes(secretKey, iv1, hmacSalt);
+  const hk = await subtle.importKey("raw", hmacSalt, { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
+  const hmacVal = new Uint8Array(await subtle.sign("HMAC", hk, encPkg));
+  const encHmacVal = await aes(secretKey, iv2, hmacVal);
+
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<encryption xmlns="http://schemas.microsoft.com/office/2006/encryption" xmlns:p="http://schemas.microsoft.com/office/2006/keyEncryptor/password" xmlns:c="http://schemas.microsoft.com/office/2006/keyEncryptor/certificate">
+    <keyData saltSize="16" blockSize="16" keyBits="256" hashSize="64"
+             cipherAlgorithm="AES" cipherChaining="ChainingModeCBC" hashAlgorithm="SHA512" saltValue="${b64(keyDataSalt)}" />
+    <dataIntegrity encryptedHmacKey="${b64(encHmacKey)}" encryptedHmacValue="${b64(encHmacVal)}" />
+    <keyEncryptors>
+        <keyEncryptor uri="http://schemas.microsoft.com/office/2006/keyEncryptor/password">
+            <p:encryptedKey spinCount="${SPIN}" saltSize="16" blockSize="16" keyBits="256"
+                            hashSize="64" cipherAlgorithm="AES" cipherChaining="ChainingModeCBC" hashAlgorithm="SHA512"
+                            saltValue="${b64(pwSalt)}" encryptedVerifierHashInput="${b64(encVIn)}"
+                            encryptedVerifierHashValue="${b64(encVHash)}" encryptedKeyValue="${b64(encKVal)}" />
+        </keyEncryptor>
+    </keyEncryptors>
+</encryption>
+`;
+  const hdr = new Uint8Array(8);
+  const dv = new DataView(hdr.buffer);
+  dv.setUint16(0, 4, true); dv.setUint16(2, 4, true); dv.setUint32(4, 0x40, true);
+  const encInfo = cat(hdr, new TextEncoder().encode(xml));
+
+  const cfb = XLSX.CFB.utils.cfb_new();
+  XLSX.CFB.utils.cfb_add(cfb, "/EncryptionInfo", encInfo);
+  XLSX.CFB.utils.cfb_add(cfb, "/EncryptedPackage", encPkg);
+  const out = XLSX.CFB.write(cfb, { type: "array" });
+  return out instanceof Uint8Array ? out : new Uint8Array(out);
+};
 </script>
 
 <script type="module">
@@ -1059,8 +1132,6 @@ function filteredRecords() {
 function renderList() {
   const list = filteredRecords();
   $("listCount").textContent = list.length + "件 / 全" + records.length + "件";
-  applyView();
-  if (viewMode === "grid") { renderGrid(list); return; }
   $("emptyMsg").style.display = records.length ? "none" : "";
   $("listBody").innerHTML = list.map((r) => `
     <tr class="row" data-id="${esc(r.id)}">
@@ -1082,35 +1153,6 @@ function renderList() {
 $("searchBox").addEventListener("input", renderList);
 $("progressFilter").addEventListener("change", renderList);
 $("staffFilter").addEventListener("change", renderList);
-
-/* ---------- 一覧表（Excel風）表示 ---------- */
-let viewMode = localStorage.getItem("cd_viewMode") === "grid" ? "grid" : "normal";
-function fmtCell(v) {
-  if (v instanceof Date) return v.getFullYear() + "/" + String(v.getMonth() + 1).padStart(2, "0") + "/" + String(v.getDate()).padStart(2, "0");
-  return v === null || v === undefined ? "" : String(v);
-}
-function renderGrid(list) {
-  const heads = CD.DATA_HEADERS.slice(0, 24);
-  $("gridHead").innerHTML = "<tr>" + heads.map((h) => `<th>${esc(h)}</th>`).join("") + "</tr>";
-  $("gridBody").innerHTML = list.map((r) => {
-    const vals = CD.recordToRow(r).map(fmtCell);
-    return `<tr data-id="${esc(r.id)}">` + vals.map((v, i) =>
-      i === 23 ? `<td class="note" title="${esc(v)}">${esc(v.length > 90 ? v.slice(0, 90) + "…" : v)}</td>` : `<td>${esc(v)}</td>`
-    ).join("") + "</tr>";
-  }).join("");
-  document.querySelectorAll("#gridBody tr").forEach((tr) => {
-    tr.addEventListener("click", () => openDetail(tr.getAttribute("data-id")));
-  });
-}
-function applyView() {
-  const grid = viewMode === "grid";
-  $("normalCard").classList.toggle("hidden", grid);
-  $("gridCard").classList.toggle("hidden", !grid);
-  $("viewNormalBtn").classList.toggle("active", !grid);
-  $("viewGridBtn").classList.toggle("active", grid);
-}
-$("viewNormalBtn").addEventListener("click", () => { viewMode = "normal"; localStorage.setItem("cd_viewMode", viewMode); applyView(); renderList(); });
-$("viewGridBtn").addEventListener("click", () => { viewMode = "grid"; localStorage.setItem("cd_viewMode", viewMode); applyView(); renderList(); });
 
 /* ---------- 詳細モーダル ---------- */
 function yn(v) { return v || "―"; }
@@ -1394,12 +1436,30 @@ function stamp() {
   const d = new Date();
   return d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
 }
-$("exportExcelBtn").addEventListener("click", () => {
+$("exportExcelBtn").addEventListener("click", async () => {
   $("dataError").textContent = "";
   try {
+    if (!settingsLoaded) await loadSettings();
+    const pw = appSettings.excelPassword || "";
+    if (!pw && !window.confirm("Excel書き出し用パスワードが未設定です。パスワードなしで書き出しますか？\n（設定画面で登録すると、パスワード付きで書き出せます）")) return;
     const wb = CD.buildWorkbook(records);
-    XLSX.writeFile(wb, "相談ダイヤル実績_" + stamp() + ".xlsx");
-    $("dataMsg").textContent = "Excelを書き出しました（" + records.length + "件）。";
+    const fname = "相談ダイヤル実績_" + stamp() + ".xlsx";
+    if (pw) {
+      $("dataMsg").textContent = "パスワード付きExcelを作成しています（暗号化に数秒かかります）…";
+      const plain = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+      const enc = await CD.encryptXlsx(new Uint8Array(plain), pw);
+      const blob = new Blob([enc], { type: "application/octet-stream" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      $("dataMsg").textContent = "パスワード付きExcelを書き出しました（" + records.length + "件）。開く時に設定済みのパスワードが必要です。";
+    } else {
+      XLSX.writeFile(wb, fname);
+      $("dataMsg").textContent = "Excelを書き出しました（" + records.length + "件）。";
+    }
   } catch (e) {
     $("dataError").textContent = "Excel書き出しに失敗しました：" + e.message;
   }
@@ -1502,7 +1562,7 @@ $("quickSaveBtn").addEventListener("click", async () => {
    キーはコード・localStorageには保存しない。
    ================================================================ */
 const SETTINGS_DOC = () => doc(fs, "settings", "app");
-let appSettings = { geminiApiKey: "", geminiModel: "gemini-3.5-flash" };
+let appSettings = { geminiApiKey: "", geminiModel: "gemini-3.5-flash", excelPassword: "" };
 let settingsLoaded = false;
 async function loadSettings() {
   if (!fs) return;
@@ -1512,6 +1572,7 @@ async function loadSettings() {
       const d = snap.data() || {};
       if (typeof d.geminiApiKey === "string") appSettings.geminiApiKey = d.geminiApiKey;
       if (typeof d.geminiModel === "string" && d.geminiModel) appSettings.geminiModel = d.geminiModel;
+      if (typeof d.excelPassword === "string") appSettings.excelPassword = d.excelPassword;
     }
   } catch (e) {
     console.error("settings load error", e);
@@ -1521,6 +1582,7 @@ async function loadSettings() {
 function openSettings() {
   $("set_geminiKey").value = appSettings.geminiApiKey || "";
   $("set_geminiModel").value = appSettings.geminiModel || "gemini-3.5-flash";
+  $("set_excelPw").value = appSettings.excelPassword || "";
   $("settingsError").textContent = "";
   $("settingsMsg").textContent = appSettings.geminiApiKey ? "APIキーは登録済みです。" : "APIキーはまだ登録されていません。";
   $("settingsModal").classList.add("open");
@@ -1530,10 +1592,11 @@ $("settingsCloseBtn").addEventListener("click", () => $("settingsModal").classLi
 $("settingsSaveBtn").addEventListener("click", async () => {
   const key = $("set_geminiKey").value.trim();
   const model = $("set_geminiModel").value.trim() || "gemini-3.5-flash";
+  const excelPw = $("set_excelPw").value;
   $("settingsError").textContent = "";
   try {
-    await setDoc(SETTINGS_DOC(), { geminiApiKey: key, geminiModel: model, updatedAt: new Date().toISOString() }, { merge: true });
-    appSettings = { geminiApiKey: key, geminiModel: model };
+    await setDoc(SETTINGS_DOC(), { geminiApiKey: key, geminiModel: model, excelPassword: excelPw, updatedAt: new Date().toISOString() }, { merge: true });
+    appSettings = { geminiApiKey: key, geminiModel: model, excelPassword: excelPw };
     settingsLoaded = true;
     $("settingsMsg").textContent = "保存しました。全職員のアプリで使えるようになります。";
   } catch (e) {
