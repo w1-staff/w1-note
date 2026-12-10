@@ -106,23 +106,6 @@
   </div>
 </div>
 
-<!-- ============ 閲覧ロック画面（二重パスワード） ============ -->
-<div id="lockView" class="login-wrap hidden">
-  <div class="card">
-    <h1 style="font-size:20px; margin-top:0;">記録の閲覧ロック</h1>
-    <p class="hint">相談記録を見るには、閲覧パスワードを入力してください。</p>
-    <div class="field" style="margin-bottom:12px;">
-      <label for="lockPassword">閲覧パスワード</label>
-      <input type="password" id="lockPassword" autocomplete="off">
-    </div>
-    <p class="error" id="lockError"></p>
-    <button class="primary" id="lockBtn" style="width:100%;">ロックを解除する</button>
-    <div class="form-actions" style="margin-top:12px;">
-      <button id="lockLogoutBtn">ログアウト</button>
-    </div>
-  </div>
-</div>
-
 <!-- ============ アプリ本体 ============ -->
 <div id="appView" class="hidden">
   <header class="app-header">
@@ -149,7 +132,17 @@
         <select id="staffFilter"><option value="">担当：すべて</option></select>
         <span class="count" id="listCount"></span>
       </div>
-      <div class="card" style="padding:6px 12px;">
+      <div class="card hidden" id="viewLockCard">
+        <h2 style="font-size:16px; margin-top:0;">記録はロック中です</h2>
+        <p class="hint">相談記録の一覧・詳細を見るには、閲覧パスワードを入力してください。新規登録（入力）だけなら、上のボタンからそのままできます。</p>
+        <div class="field" style="margin-bottom:12px; max-width:320px;">
+          <label for="lockPassword">閲覧パスワード</label>
+          <input type="password" id="lockPassword" autocomplete="off">
+        </div>
+        <p class="error" id="lockError"></p>
+        <button class="primary" id="lockBtn">ロックを解除して記録を見る</button>
+      </div>
+      <div class="card" id="listCard" style="padding:6px 12px;">
         <table class="list">
           <thead>
             <tr><th style="width:92px;">受付日</th><th>相談者 / 当事者</th><th style="width:130px;">対象</th><th style="width:110px;">進捗</th><th style="width:150px;">最終的な着地点</th><th style="width:76px;">担当</th><th style="width:86px;"></th></tr>
@@ -379,7 +372,7 @@
     <p class="hint">Excel書き出し用パスワードを登録すると、「Excel書き出し」で作るファイルがパスワード付き（暗号化）になります。ファイルを開く時に、ここで登録したパスワードが必要です。パスワードはFirestoreに保存され、共有アカウントでログインした職員だけが読み書きできます（公開コードには含まれません）。空欄にすると、パスワードなしで書き出します。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_excelPw">Excel書き出し用パスワード</label><input type="password" id="set_excelPw" autocomplete="off" placeholder="未設定"></div>
     <h2 style="margin-top:20px;">設定（閲覧ロック／二重パスワード）</h2>
-    <p class="hint">閲覧パスワードを登録すると、ログインした後、相談記録の一覧・詳細を見る前にこのパスワードの入力が必要になります（ログインとは別の二重の入口）。空欄にすると、ロックはかかりません。忘れた場合は、Firebaseコンソールの Firestore「settings/app」から viewPassword の値を削除すると解除できます。</p>
+    <p class="hint">閲覧パスワードを登録すると、相談記録の一覧・詳細を見る時だけ、このパスワードの入力が必要になります（ログインとは別の二重パスワード）。新規登録などの入力作業には不要です。一度解除すれば、ログアウトするまでは再入力なしで見られます。空欄にすると、ロックはかかりません。忘れた場合は、Firebaseコンソールの Firestore「settings/app」から viewPassword の値を削除すると解除できます。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_viewPw">閲覧パスワード</label><input type="password" id="set_viewPw" autocomplete="off" placeholder="未設定"></div>
     <p class="error" id="settingsError"></p>
     <p class="hint" id="settingsMsg"></p>
@@ -1068,40 +1061,41 @@ $("mainTargetList").innerHTML = CD.MAIN_TARGET_SUGGESTIONS.map((s) => `<option v
 /* ---------- 認証 ---------- */
 function showLogin(msg) {
   $("appView").classList.add("hidden");
-  $("lockView").classList.add("hidden");
   $("loginView").classList.remove("hidden");
   if (msg) $("loginError").textContent = msg;
 }
 function showApp(user) {
   $("loginView").classList.add("hidden");
-  $("lockView").classList.add("hidden");
   $("appView").classList.remove("hidden");
   $("userEmail").textContent = user.email || "";
 }
-/* 閲覧ロック（二重パスワード）：ログイン後、記録を見る前に別パスワードを求める */
+/* 閲覧ロック（二重パスワード）：記録を見る時だけ別パスワードを求める。入力（新規登録）はロックなしでできる */
 const VIEW_UNLOCK_KEY = "cd_view_unlocked";
 function viewLockNeeded() {
   return !!(appSettings.viewPassword) && sessionStorage.getItem(VIEW_UNLOCK_KEY) !== "1";
 }
-function showLock() {
-  $("loginView").classList.add("hidden");
-  $("appView").classList.add("hidden");
-  $("lockView").classList.remove("hidden");
-  $("lockError").textContent = "";
-  $("lockPassword").value = "";
+function applyViewLock() {
+  const locked = viewLockNeeded();
+  $("viewLockCard").classList.toggle("hidden", !locked);
+  $("listCard").classList.toggle("hidden", locked);
+  ["searchBox", "progressFilter", "staffFilter", "listCount"].forEach((id) => {
+    $(id).style.display = locked ? "none" : "";
+  });
+  if (locked) $("listBody").innerHTML = "";
+  return locked;
 }
-let currentUser = null;
 function tryUnlock() {
   if ($("lockPassword").value === appSettings.viewPassword) {
     sessionStorage.setItem(VIEW_UNLOCK_KEY, "1");
-    if (currentUser) { showApp(currentUser); startListener(); }
+    $("lockError").textContent = "";
+    $("lockPassword").value = "";
+    renderList();
   } else {
     $("lockError").textContent = "閲覧パスワードが違います。";
   }
 }
 $("lockBtn").addEventListener("click", tryUnlock);
 $("lockPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
-$("lockLogoutBtn").addEventListener("click", () => signOut(auth));
 const STAFF_EMAIL = "staff@oneness-consultation.app"; // 共有アカウント（ログイン画面では入力不要）
 $("loginBtn").addEventListener("click", async () => {
   const email = STAFF_EMAIL;
@@ -1122,15 +1116,10 @@ $("logoutBtn").addEventListener("click", () => signOut(auth));
 
 if (auth) {
   onAuthStateChanged(auth, async (user) => {
-    currentUser = user;
     if (user) {
       await loadSettings();
-      if (viewLockNeeded()) {
-        showLock();
-      } else {
-        showApp(user);
-        startListener();
-      }
+      showApp(user);
+      startListener();
     } else {
       sessionStorage.removeItem(VIEW_UNLOCK_KEY);
       stopListener();
@@ -1182,6 +1171,7 @@ function filteredRecords() {
   }).sort((a, b) => String(b.date || "") < String(a.date || "") ? -1 : String(b.date || "") > String(a.date || "") ? 1 : 0);
 }
 function renderList() {
+  if (applyViewLock()) return;
   const list = filteredRecords();
   $("listCount").textContent = list.length + "件 / 全" + records.length + "件";
   $("emptyMsg").style.display = records.length ? "none" : "";
@@ -1490,6 +1480,7 @@ function stamp() {
 }
 $("exportExcelBtn").addEventListener("click", async () => {
   $("dataError").textContent = "";
+  if (viewLockNeeded()) { $("dataError").textContent = "記録の閲覧ロックを解除してから書き出してください。"; return; }
   try {
     if (!settingsLoaded) await loadSettings();
     const pw = appSettings.excelPassword || "";
@@ -1544,6 +1535,7 @@ $("importExcelFile").addEventListener("change", async (e) => {
   }
 });
 $("exportJsonBtn").addEventListener("click", () => {
+  if (viewLockNeeded()) { $("dataError").textContent = "記録の閲覧ロックを解除してから書き出してください。"; return; }
   const blob = new Blob([JSON.stringify(records, null, 1)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
