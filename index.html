@@ -47,6 +47,14 @@
   table.list th { background: #eef2fa; font-size: 13px; }
   table.list tr.row { cursor: pointer; }
   table.list tr.row:hover { background: #f6f9ff; }
+  .gridwrap { overflow: auto; max-height: 70vh; }
+  table.grid { border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+  table.grid th, table.grid td { border: 1px solid var(--border); padding: 5px 8px; text-align: left; }
+  table.grid thead th { background: #eef2fa; position: sticky; top: 0; z-index: 1; }
+  table.grid tbody tr { cursor: pointer; }
+  table.grid tbody tr:hover { background: #f6f9ff; }
+  table.grid td.note { white-space: normal; min-width: 220px; max-width: 340px; }
+  .view-toggle button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
   .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #e8eefb; color: var(--accent-dark); white-space: nowrap; }
   .badge.progress-対応中 { background: #fff3cd; color: #7a5b00; }
   .badge.progress-フォローアップ中 { background: #d1ecf1; color: #0c5460; }
@@ -130,9 +138,13 @@
           <option>フラワー依頼</option>
         </select>
         <select id="staffFilter"><option value="">担当：すべて</option></select>
+        <span class="view-toggle">
+          <button type="button" id="viewNormalBtn" class="small active">通常表示</button>
+          <button type="button" id="viewGridBtn" class="small">一覧表（Excel風）</button>
+        </span>
         <span class="count" id="listCount"></span>
       </div>
-      <div class="card" style="padding:6px 12px;">
+      <div class="card" id="normalCard" style="padding:6px 12px;">
         <table class="list">
           <thead>
             <tr><th style="width:92px;">受付日</th><th>相談者 / 当事者</th><th style="width:130px;">対象</th><th style="width:110px;">進捗</th><th style="width:150px;">最終的な着地点</th><th style="width:76px;">担当</th><th style="width:86px;"></th></tr>
@@ -140,6 +152,15 @@
           <tbody id="listBody"></tbody>
         </table>
         <p class="hint" id="emptyMsg" style="padding:10px 4px;">記録がありません。「＋ 新規登録」から追加してください。</p>
+      </div>
+      <div class="card hidden" id="gridCard" style="padding:6px;">
+        <div class="gridwrap">
+          <table class="grid">
+            <thead id="gridHead"></thead>
+            <tbody id="gridBody"></tbody>
+          </table>
+        </div>
+        <p class="hint" style="padding:8px 4px 2px;">実績DBの「データ」シートと同じ並びです。行を押すと詳細が開きます。この画面もログインした人だけが見られます。</p>
       </div>
 
       <div class="card">
@@ -1038,6 +1059,8 @@ function filteredRecords() {
 function renderList() {
   const list = filteredRecords();
   $("listCount").textContent = list.length + "件 / 全" + records.length + "件";
+  applyView();
+  if (viewMode === "grid") { renderGrid(list); return; }
   $("emptyMsg").style.display = records.length ? "none" : "";
   $("listBody").innerHTML = list.map((r) => `
     <tr class="row" data-id="${esc(r.id)}">
@@ -1059,6 +1082,35 @@ function renderList() {
 $("searchBox").addEventListener("input", renderList);
 $("progressFilter").addEventListener("change", renderList);
 $("staffFilter").addEventListener("change", renderList);
+
+/* ---------- 一覧表（Excel風）表示 ---------- */
+let viewMode = localStorage.getItem("cd_viewMode") === "grid" ? "grid" : "normal";
+function fmtCell(v) {
+  if (v instanceof Date) return v.getFullYear() + "/" + String(v.getMonth() + 1).padStart(2, "0") + "/" + String(v.getDate()).padStart(2, "0");
+  return v === null || v === undefined ? "" : String(v);
+}
+function renderGrid(list) {
+  const heads = CD.DATA_HEADERS.slice(0, 24);
+  $("gridHead").innerHTML = "<tr>" + heads.map((h) => `<th>${esc(h)}</th>`).join("") + "</tr>";
+  $("gridBody").innerHTML = list.map((r) => {
+    const vals = CD.recordToRow(r).map(fmtCell);
+    return `<tr data-id="${esc(r.id)}">` + vals.map((v, i) =>
+      i === 23 ? `<td class="note" title="${esc(v)}">${esc(v.length > 90 ? v.slice(0, 90) + "…" : v)}</td>` : `<td>${esc(v)}</td>`
+    ).join("") + "</tr>";
+  }).join("");
+  document.querySelectorAll("#gridBody tr").forEach((tr) => {
+    tr.addEventListener("click", () => openDetail(tr.getAttribute("data-id")));
+  });
+}
+function applyView() {
+  const grid = viewMode === "grid";
+  $("normalCard").classList.toggle("hidden", grid);
+  $("gridCard").classList.toggle("hidden", !grid);
+  $("viewNormalBtn").classList.toggle("active", !grid);
+  $("viewGridBtn").classList.toggle("active", grid);
+}
+$("viewNormalBtn").addEventListener("click", () => { viewMode = "normal"; localStorage.setItem("cd_viewMode", viewMode); applyView(); renderList(); });
+$("viewGridBtn").addEventListener("click", () => { viewMode = "grid"; localStorage.setItem("cd_viewMode", viewMode); applyView(); renderList(); });
 
 /* ---------- 詳細モーダル ---------- */
 function yn(v) { return v || "―"; }
