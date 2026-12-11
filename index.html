@@ -95,14 +95,18 @@
 <div id="loginView" class="login-wrap hidden">
   <div class="card">
     <h1 style="font-size:20px; margin-top:0;">相談ダイヤル記録</h1>
-    <p class="hint">職員共有のパスワードを入力してください。</p>
+    <p class="hint">職員一人ひとりに発行されたID（メールアドレス）とパスワードを入力してください。</p>
+    <div class="field" style="margin-bottom:12px;">
+      <label for="loginEmail">メールアドレス（ID）</label>
+      <input type="email" id="loginEmail" autocomplete="username" placeholder="例：staff@oneness-consultation.app">
+    </div>
     <div class="field" style="margin-bottom:12px;">
       <label for="loginPassword">パスワード</label>
       <input type="password" id="loginPassword" autocomplete="current-password">
     </div>
     <p class="error" id="loginError"></p>
     <button class="primary" id="loginBtn" style="width:100%;">ログイン</button>
-    <p class="hint" style="margin-top:12px;">記録はクラウド（Firebase）に保存され、ログインした職員全員で共有されます。</p>
+    <p class="hint" style="margin-top:12px;">記録はクラウド（Firebase）に保存され、許可された職員（管理者が登録したアカウント）だけがアクセスできます。ログインや操作の履歴はアクセスログに記録されます。</p>
   </div>
 </div>
 
@@ -112,6 +116,7 @@
     <h1>相談ダイヤル記録</h1>
     <div class="spacer"></div>
     <span class="user" id="userEmail"></span>
+    <button class="ghost small" id="accessLogBtn">ログ</button>
     <button class="ghost small" id="settingsBtn">設定</button>
     <button class="ghost small" id="logoutBtn">ログアウト</button>
   </header>
@@ -364,12 +369,12 @@
 <div class="modal-bg" id="settingsModal">
   <div class="modal" style="max-width:560px;">
     <h2>設定（AI読み取り）</h2>
-    <p class="hint">写真・PDF読み取りに使う Google Gemini のAPIキーを登録します。キーはFirestoreに保存され、共有アカウントでログインした職員だけが読み書きできます（公開コードには含まれません）。取得手順は README.md をご覧ください。</p>
+    <p class="hint">写真・PDF読み取りに使う Google Gemini のAPIキーを登録します。キーはFirestoreに保存され、許可された職員（allowedUsersに登録されたアカウント）だけが読み書きできます（公開コードには含まれません）。取得手順は README.md をご覧ください。</p>
     <p class="error">【重要】登録できるのは、課金設定済み（有料プラン）のプロジェクトのキーだけです。無料枠のキーは、送信した内容がGoogleの製品改善に使われる場合があるため、個人情報保護の観点から使用禁止です。広報活動記録アプリで使っている課金済みプロジェクトのキーは、そのまま使えます。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiKey">Gemini APIキー</label><input type="password" id="set_geminiKey" autocomplete="off" placeholder="未設定"></div>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiModel">使用モデル</label><input type="text" id="set_geminiModel" placeholder="gemini-3.5-flash"></div>
     <h2 style="margin-top:20px;">設定（Excel書き出し）</h2>
-    <p class="hint">Excel書き出し用パスワードを登録すると、「Excel書き出し」で作るファイルがパスワード付き（暗号化）になります。ファイルを開く時に、ここで登録したパスワードが必要です。パスワードはFirestoreに保存され、共有アカウントでログインした職員だけが読み書きできます（公開コードには含まれません）。空欄にすると、パスワードなしで書き出します。</p>
+    <p class="hint">Excel書き出し用パスワードを登録すると、「Excel書き出し」で作るファイルがパスワード付き（暗号化）になります。ファイルを開く時に、ここで登録したパスワードが必要です。パスワードはFirestoreに保存され、許可された職員（allowedUsersに登録されたアカウント）だけが読み書きできます（公開コードには含まれません）。空欄にすると、パスワードなしで書き出します。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_excelPw">Excel書き出し用パスワード</label><input type="password" id="set_excelPw" autocomplete="off" placeholder="未設定"></div>
     <h2 style="margin-top:20px;">設定（閲覧ロック／二重パスワード）</h2>
     <p class="hint">閲覧パスワードを登録すると、相談記録の一覧・詳細を見る時だけ、このパスワードの入力が必要になります（ログインとは別の二重パスワード）。新規登録などの入力作業には不要です。一度解除すれば、ログアウトするまでは再入力なしで見られます。空欄にすると、ロックはかかりません。忘れた場合は、Firebaseコンソールの Firestore「settings/app」から viewPassword の値を削除すると解除できます。</p>
@@ -379,6 +384,19 @@
     <div class="form-actions">
       <button class="primary" id="settingsSaveBtn">保存する</button>
       <button id="settingsCloseBtn">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ アクセスログモーダル ============ -->
+<div class="modal-bg" id="accessLogModal">
+  <div class="modal" style="max-width:760px;">
+    <h2>アクセスログ（最新100件）</h2>
+    <p class="hint">ログイン・表示・作成・編集・削除・書き出し・設定保存の履歴です。ログはアプリからは削除・変更できません。</p>
+    <p class="error" id="accessLogError"></p>
+    <div id="accessLogBody" style="overflow-x:auto;"></div>
+    <div class="form-actions">
+      <button id="accessLogCloseBtn">閉じる</button>
     </div>
   </div>
 </div>
@@ -985,7 +1003,7 @@ CD.encryptXlsx = async function (plain, password) {
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, query, orderBy, onSnapshot, writeBatch, getDoc, setDoc }
+import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, query, orderBy, onSnapshot, writeBatch, getDoc, setDoc, getDocs, limit, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -1007,7 +1025,55 @@ const firebaseConfig = {
 /* ================================================================ */
 
 const COLLECTION = "consultations";
+const ACCESS_LOG_COLLECTION = "accessLogs";
 const $ = (id) => document.getElementById(id);
+
+/* ---------- 共通エラー表示 ----------
+   権限なし（permission-denied）は専用メッセージに統一する。
+   それ以外は「何の処理で失敗したか」＋ Firebase のエラー内容を表示する。 */
+function isPermissionDenied(e) {
+  return !!e && String(e.code || "").indexOf("permission-denied") >= 0;
+}
+function errMsg(e, fallback) {
+  if (isPermissionDenied(e)) {
+    return "権限がありません。管理者に連絡してください。（このアカウントが許可リストに登録されていない可能性があります）";
+  }
+  const m = e && e.message ? String(e.message) : "";
+  return fallback + (m ? "：" + m : "");
+}
+function loginErrorMessage(e) {
+  const code = String((e && e.code) || "");
+  if (code.indexOf("permission-denied") >= 0) return "権限がありません。管理者に連絡してください。";
+  if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found" || code === "auth/invalid-email") {
+    return "IDまたはパスワードが違います。";
+  }
+  if (code === "auth/too-many-requests") return "ログイン試行が多すぎます。しばらく待ってから再度お試しください。";
+  if (code === "auth/network-request-failed") return "通信に失敗しました。ネットワーク接続を確認して、再度お試しください。";
+  if (code === "auth/user-disabled") return "このアカウントは無効化されています。管理者に連絡してください。";
+  return "ログインできませんでした（" + (code || (e && e.message) || "不明なエラー") + "）";
+}
+
+/* ---------- アクセスログ ----------
+   Firestore の accessLogs コレクションに「いつ・誰が・何をしたか」を記録する。
+   ログの書き込みに失敗しても本処理は止めない（best effort）。 */
+let currentUserEmail = "";
+async function logAccess(action, detail) {
+  try {
+    if (!fs || !currentUserEmail) return;
+    await addDoc(collection(fs, ACCESS_LOG_COLLECTION), {
+      at: serverTimestamp(),
+      email: currentUserEmail,
+      action: action,
+      detail: String(detail || "")
+    });
+  } catch (e) {
+    console.warn("access log write failed", e);
+  }
+}
+function recordLabel(r) {
+  if (!r) return "";
+  return (r.date || "") + " " + (r.callerName || "（相談者未記入）") + (r.partyName ? " / 当事者：" + r.partyName : "");
+}
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 let fbApp, fs, auth;
@@ -1096,11 +1162,13 @@ function tryUnlock() {
 }
 $("lockBtn").addEventListener("click", tryUnlock);
 $("lockPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
-const STAFF_EMAIL = "staff@oneness-consultation.app"; // 共有アカウント（ログイン画面では入力不要）
+/* ログインは一人ひとりのID（メールアドレス）＋パスワード方式 */
 $("loginBtn").addEventListener("click", async () => {
-  const email = STAFF_EMAIL;
+  const email = $("loginEmail").value.trim();
   const pw = $("loginPassword").value;
   $("loginError").textContent = "";
+  if (!email) { $("loginError").textContent = "メールアドレス（ID）を入力してください。"; return; }
+  if (!pw) { $("loginError").textContent = "パスワードを入力してください。"; return; }
   if (String(firebaseConfig.apiKey).includes("YOUR_")) {
     $("loginError").textContent = "Firebase設定が未入力です。README.md の手順に沿って設定値を貼り付けてください。";
     return;
@@ -1108,19 +1176,23 @@ $("loginBtn").addEventListener("click", async () => {
   try {
     await signInWithEmailAndPassword(auth, email, pw);
   } catch (e) {
-    $("loginError").textContent = "ログインできませんでした（" + (e.code || e.message) + "）";
+    $("loginError").textContent = loginErrorMessage(e);
   }
 });
+$("loginEmail").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginPassword").focus(); });
 $("loginPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
 $("logoutBtn").addEventListener("click", () => signOut(auth));
 
 if (auth) {
   onAuthStateChanged(auth, async (user) => {
     if (user) {
+      currentUserEmail = user.email || "";
       await loadSettings();
       showApp(user);
       startListener();
+      logAccess("login", "");
     } else {
+      currentUserEmail = "";
       sessionStorage.removeItem(VIEW_UNLOCK_KEY);
       stopListener();
       showLogin();
@@ -1140,7 +1212,7 @@ function startListener() {
     renderList();
   }, (err) => {
     console.error("onSnapshot error", err);
-    $("dataError").textContent = "データの読み込みに失敗しました：" + err.message;
+    $("dataError").textContent = errMsg(err, "データの読み込みに失敗しました");
   });
 }
 function stopListener() {
@@ -1232,6 +1304,7 @@ function openDetail(id) {
   $("d_outcome").value = r.outcome || "";
   $("detailQuickMsg").textContent = "";
   $("detailModal").classList.add("open");
+  logAccess("view", recordLabel(r));
 }
 $("detailQuickSaveBtn").addEventListener("click", async () => {
   if (!detailId) return;
@@ -1242,8 +1315,9 @@ $("detailQuickSaveBtn").addEventListener("click", async () => {
       updatedAt: new Date().toISOString()
     });
     $("detailQuickMsg").textContent = "保存しました。";
+    logAccess("update", recordLabel(records.find((x) => x.id === detailId)) + "（進捗・着地点）");
   } catch (e) {
-    $("detailQuickMsg").textContent = "保存に失敗しました：" + e.message;
+    $("detailQuickMsg").textContent = errMsg(e, "保存に失敗しました");
   }
 });
 $("detailDupBtn").addEventListener("click", () => {
@@ -1271,11 +1345,13 @@ $("detailDeleteBtn").addEventListener("click", async () => {
     $("detailDeleteBtn").textContent = "本当に削除しますか？（復元できません）";
     return;
   }
+  const targetLabel = recordLabel(records.find((x) => x.id === detailId));
   try {
     await deleteDoc(doc(fs, COLLECTION, detailId));
     $("detailModal").classList.remove("open");
+    logAccess("delete", targetLabel);
   } catch (e) {
-    alert("削除に失敗しました：" + e.message);
+    alert(errMsg(e, "削除に失敗しました"));
   }
 });
 
@@ -1423,12 +1499,14 @@ $("deleteBtn").addEventListener("click", async () => {
   if (!editingId) return;
   if (!confirm("この記録を完全に削除しますか？復元できません。")) return;
   if (!confirm("最終確認：本当に削除してよいですか？")) return;
+  const targetLabel = recordLabel(records.find((x) => x.id === editingId));
   try {
     await deleteDoc(doc(fs, COLLECTION, editingId));
+    logAccess("delete", targetLabel);
     editingId = null;
     showView("list");
   } catch (e) {
-    $("formError").textContent = "削除に失敗しました：" + e.message;
+    $("formError").textContent = errMsg(e, "削除に失敗しました");
   }
 });
 $("recordForm").addEventListener("submit", async (e) => {
@@ -1439,9 +1517,11 @@ $("recordForm").addEventListener("submit", async (e) => {
   try {
     if (editingId) {
       await updateDoc(doc(fs, COLLECTION, editingId), data);
+      logAccess("update", recordLabel(data));
     } else {
       data.createdAt = new Date().toISOString();
       await addDoc(collection(fs, COLLECTION), data);
+      logAccess("create", recordLabel(data));
     }
     try {
       if (data.staff) localStorage.setItem("cd_lastStaff", data.staff);
@@ -1451,7 +1531,8 @@ $("recordForm").addEventListener("submit", async (e) => {
     $("aiBanner").classList.add("hidden");
     showView("list");
   } catch (err) {
-    $("formError").textContent = "保存に失敗しました：" + err.message;
+    /* 保存に失敗してもフォームの入力はそのまま残る（画面遷移しない）ので、修正して再保存できる */
+    $("formError").textContent = errMsg(err, "保存に失敗しました");
   }
 });
 /* 依存対象チェック → 主な対象の自動候補／逮捕歴「有」→ つなぎ先「逮捕・勾留」自動チェック */
@@ -1503,8 +1584,9 @@ $("exportExcelBtn").addEventListener("click", async () => {
       XLSX.writeFile(wb, fname);
       $("dataMsg").textContent = "Excelを書き出しました（" + records.length + "件）。";
     }
+    logAccess("excelExport", records.length + "件");
   } catch (e) {
-    $("dataError").textContent = "Excel書き出しに失敗しました：" + e.message;
+    $("dataError").textContent = errMsg(e, "Excel書き出しに失敗しました");
   }
 });
 $("importExcelBtn").addEventListener("click", () => $("importExcelFile").click());
@@ -1531,7 +1613,7 @@ $("importExcelFile").addEventListener("change", async (e) => {
     }
     $("dataMsg").textContent = parsed.length + "件を取り込みました。";
   } catch (err) {
-    $("dataError").textContent = "取り込みに失敗しました：" + err.message;
+    $("dataError").textContent = errMsg(err, "取り込みに失敗しました");
   }
 });
 $("exportJsonBtn").addEventListener("click", () => {
@@ -1542,6 +1624,7 @@ $("exportJsonBtn").addEventListener("click", () => {
   a.download = "相談ダイヤル記録_backup_" + stamp() + ".json";
   a.click();
   URL.revokeObjectURL(a.href);
+  logAccess("jsonExport", records.length + "件");
 });
 $("importJsonBtn").addEventListener("click", () => $("importJsonFile").click());
 $("importJsonFile").addEventListener("change", async (e) => {
@@ -1566,7 +1649,7 @@ $("importJsonFile").addEventListener("change", async (e) => {
     }
     $("dataMsg").textContent = arr.length + "件を読み込みました。";
   } catch (err) {
-    $("dataError").textContent = "JSON読み込みに失敗しました：" + err.message;
+    $("dataError").textContent = errMsg(err, "JSON読み込みに失敗しました");
   }
 });
 
@@ -1587,22 +1670,24 @@ function openQuick(id) {
 $("quickCloseBtn").addEventListener("click", () => $("quickModal").classList.remove("open"));
 $("quickSaveBtn").addEventListener("click", async () => {
   if (!quickId) return;
+  const targetLabel = recordLabel(records.find((x) => x.id === quickId));
   try {
     await updateDoc(doc(fs, COLLECTION, quickId), {
       progress: $("q_progress").value,
       outcome: $("q_outcome").value.trim(),
       updatedAt: new Date().toISOString()
     });
+    logAccess("update", targetLabel + "（進捗・着地点）");
     quickId = null;
     $("quickModal").classList.remove("open");
   } catch (e) {
-    $("quickError").textContent = "保存に失敗しました：" + e.message;
+    $("quickError").textContent = errMsg(e, "保存に失敗しました");
   }
 });
 
 /* ================================================================
    設定（Gemini APIキー）：Firestore の settings/app に保存し、
-   共有アカウントでログインした全職員のアプリから使う。
+   許可された職員（allowedUsersに登録されたアカウント）のアプリから使う。
    キーはコード・localStorageには保存しない。
    ================================================================ */
 const SETTINGS_DOC = () => doc(fs, "settings", "app");
@@ -1645,11 +1730,51 @@ $("settingsSaveBtn").addEventListener("click", async () => {
     await setDoc(SETTINGS_DOC(), { geminiApiKey: key, geminiModel: model, excelPassword: excelPw, viewPassword: viewPw, updatedAt: new Date().toISOString() }, { merge: true });
     appSettings = { geminiApiKey: key, geminiModel: model, excelPassword: excelPw, viewPassword: viewPw };
     settingsLoaded = true;
-    $("settingsMsg").textContent = "保存しました。全職員のアプリで使えるようになります。";
+    $("settingsMsg").textContent = "保存しました。許可された全職員のアプリで使えるようになります。";
+    logAccess("settingsSave", "アプリ設定");
   } catch (e) {
-    $("settingsError").textContent = "保存に失敗しました：" + e.message;
+    $("settingsError").textContent = errMsg(e, "保存に失敗しました");
   }
 });
+
+/* ================================================================
+   アクセスログの閲覧（ヘッダーの「ログ」ボタン）
+   ================================================================ */
+const ACTION_LABELS = {
+  login: "ログイン", view: "詳細表示", create: "新規作成", update: "編集保存",
+  delete: "削除", excelExport: "Excel書き出し", jsonExport: "JSON書き出し", settingsSave: "設定保存"
+};
+function fmtLogTime(ts) {
+  try {
+    const d = ts && typeof ts.toDate === "function" ? ts.toDate() : (ts ? new Date(ts) : null);
+    if (!d || isNaN(d.getTime())) return "";
+    const p = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "/" + p(d.getMonth() + 1) + "/" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  } catch (e) { return ""; }
+}
+async function openAccessLog() {
+  $("accessLogModal").classList.add("open");
+  $("accessLogError").textContent = "";
+  $("accessLogBody").innerHTML = "<p class='hint'>読み込み中…</p>";
+  try {
+    const q = query(collection(fs, ACCESS_LOG_COLLECTION), orderBy("at", "desc"), limit(100));
+    const snap = await getDocs(q);
+    if (snap.empty) {
+      $("accessLogBody").innerHTML = "<p class='hint'>ログはまだありません。</p>";
+      return;
+    }
+    const rows = snap.docs.map((d) => {
+      const v = d.data() || {};
+      return "<tr><td style='white-space:nowrap;'>" + esc(fmtLogTime(v.at)) + "</td><td>" + esc(v.email || "") + "</td><td style='white-space:nowrap;'>" + esc(ACTION_LABELS[v.action] || v.action || "") + "</td><td>" + esc(v.detail || "") + "</td></tr>";
+    }).join("");
+    $("accessLogBody").innerHTML = "<table class='list'><thead><tr><th>日時</th><th>操作者</th><th>操作</th><th>対象</th></tr></thead><tbody>" + rows + "</tbody></table>";
+  } catch (e) {
+    $("accessLogBody").innerHTML = "";
+    $("accessLogError").textContent = errMsg(e, "ログの読み込みに失敗しました");
+  }
+}
+$("accessLogBtn").addEventListener("click", openAccessLog);
+$("accessLogCloseBtn").addEventListener("click", () => $("accessLogModal").classList.remove("open"));
 
 /* ================================================================
    写真・PDF読み取り（Geminiへ直接送信。画像は保存しない）
