@@ -1057,7 +1057,7 @@ CD.encryptXlsx = async function (plain, password) {
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, query, orderBy, onSnapshot, writeBatch, getDoc, setDoc, getDocs, limit, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getAuth, GoogleAuthProvider, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut }
+import { getAuth, GoogleAuthProvider, signInWithPopup, getRedirectResult, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 /* ================================================================
@@ -1113,6 +1113,9 @@ function loginErrorMessage(e) {
   if (code === "auth/account-exists-with-different-credential") {
     return "このメールアドレスは別のログイン方法で登録されています。管理者に連絡してください。";
   }
+  if (code === "auth/popup-blocked") {
+    return "ポップアップがブロックされました。ブラウザのポップアップ許可を確認するか、Safariで開き直してください。";
+  }
   if (code === "auth/redirect-cancelled-by-user" || code === "auth/cancelled-popup-request" || code === "auth/popup-closed-by-user") {
     return "ログインがキャンセルされました。もう一度お試しください。";
   }
@@ -1158,7 +1161,7 @@ function writeSecurityLog(fields) {
     console.warn("security log write failed", err);
   }
 }
-/* ログイン失敗（Googleリダイレクトの結果エラー等） */
+/* ログイン失敗（Googleログインのポップアップ／リダイレクトのエラー等） */
 function logLoginFailure(e) {
   writeSecurityLog({
     type: "login_failed",
@@ -1266,8 +1269,13 @@ function tryUnlock() {
 $("lockBtn").addEventListener("click", tryUnlock);
 $("lockPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
 /* ---------- Googleログイン ----------
-   「Googleでログイン」ボタンで Google の画面へリダイレクトし、
-   戻ってきた結果を getRedirectResult で受け取る。
+   「Googleでログイン」ボタンで signInWithPopup を呼び、ポップアップで
+   Googleログインする。成功後は onAuthStateChanged 経由で許可リスト判定に進む。
+   リダイレクト方式（signInWithRedirect）は、iOS Safari / WKWebView の
+   トラッキング防止（ITP・ストレージ分離）により、リダイレクト復帰後に
+   認証状態を引き継げず「アカウント選択→同意→ログイン画面に戻る」ループに
+   なる既知の問題があるため採用しない。getRedirectResult の受け取りだけは
+   過去の復帰・フォールバック用に残してある。
    処理中はボタンを無効化し、状態表示を出して二重ログインやちらつきを防ぐ。 */
 const googleProvider = new GoogleAuthProvider();
 function setLoginBusy(busy, statusText) {
@@ -1281,9 +1289,10 @@ $("googleLoginBtn").addEventListener("click", async () => {
     $("loginError").textContent = "Firebase設定が未入力です。README.md の手順に沿って設定値を貼り付けてください。";
     return;
   }
-  setLoginBusy(true, "Googleのログイン画面へ移動します…");
+  setLoginBusy(true, "Googleのログイン画面を開いています…");
   try {
-    await signInWithRedirect(auth, googleProvider);
+    await signInWithPopup(auth, googleProvider);
+    setLoginBusy(false, "");
   } catch (e) {
     setLoginBusy(false, "");
     logLoginFailure(e);
@@ -1323,8 +1332,11 @@ async function checkAllowlist(user) {
 if (auth) {
   showLogin();
   setLoginBusy(true, "ログイン処理中です…");
-  /* リダイレクトから戻ってきた結果を受け取る（エラーは失敗ログに記録） */
-  getRedirectResult(auth).catch((e) => {
+  /* リダイレクトから戻ってきた結果を受け取る（フォールバック用。エラーは失敗ログに記録）。
+     結果が無い（通常の起動）場合は、処理中表示を速やかに解除して通常のログイン画面に戻す。 */
+  getRedirectResult(auth).then((result) => {
+    if (!result) setLoginBusy(false, "");
+  }).catch((e) => {
     logLoginFailure(e);
     setLoginBusy(false, "");
     $("loginError").textContent = loginErrorMessage(e);
