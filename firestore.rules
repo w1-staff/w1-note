@@ -1,49 +1,39 @@
 rules_version = '2';
 
 // 相談ダイヤル記録アプリの Firestore ルール
-// - 「許可ユーザー」＝ ログイン済み かつ allowedUsers コレクションに
-//   自分のメールアドレスのドキュメントが存在するユーザー
-//   （allowedUsers のドキュメントID = メールアドレス。フィールドは不要）
-// - 職員の追加・削除の手順は README.md「職員アカウントの追加・削除」を参照
-// - アクセスログ（accessLogs）は作成と読み取りのみ許可し、
-//   変更・削除は誰にも許可しない（改ざん防止）
-// - allowedUsers は自分のドキュメントだけ読み取り可（他の職員の
-//   メールアドレス一覧は見られない）。書き込みはコンソールからのみ
+// - ログインは職員共有アカウント（staff@oneness-consultation.app）のみ。
+//   そのアカウントでログインした場合だけ読み書きを許可する。
+// - それ以外（未ログイン・別アカウント）は原則すべて拒否する。
+// - 例外は securityLogs（ログイン失敗ログ）だけ：
+//   ログイン失敗は未ログイン状態で起きるため、未ログインでも「検証済みの
+//   ログイン失敗ログ1件」を作ることだけは許可する。読めるのは共有アカウント
+//   のみで、変更・削除は誰にも許可しない。
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isAllowedUser() {
-      return request.auth != null
-        && request.auth.token.email is string
-        && exists(/databases/$(database)/documents/allowedUsers/$(request.auth.token.email));
-    }
-
-    // 相談記録
-    match /consultations/{docId} {
-      allow read, write: if isAllowedUser();
-    }
-
-    // アプリ設定（Gemini APIキー・Excel書き出し用パスワード・閲覧パスワード）
-    match /settings/{docId} {
-      allow read, write: if isAllowedUser();
-    }
-
-    // アクセスログ：許可ユーザーは作成・読み取りのみ。変更・削除は全面禁止
-    match /accessLogs/{docId} {
-      allow create, read: if isAllowedUser();
+    // ログイン失敗ログ
+    match /securityLogs/{docId} {
+      // 未ログインでも作成だけ可。ただしフィールドと値を厳しく検証する
+      // （at は serverTimestamp 前提で request.time と一致すること）
+      allow create: if request.resource.data.keys().hasOnly(["at", "type", "errorCode", "userAgent"])
+        && request.resource.data.keys().size() == 4
+        && request.resource.data.at == request.time
+        && request.resource.data.type == "login_failed"
+        && request.resource.data.errorCode is string
+        && request.resource.data.errorCode.size() <= 100
+        && request.resource.data.userAgent is string
+        && request.resource.data.userAgent.size() <= 300;
+      // 読めるのは職員共有アカウントのみ
+      allow read: if request.auth != null
+        && request.auth.token.email == "staff@oneness-consultation.app";
+      // 変更・削除は全面禁止
       allow update, delete: if false;
     }
 
-    // 許可ユーザー一覧：自分のドキュメントのみ読み取り可。書き込みは全面禁止
-    // （追加・削除は Firebase コンソールから管理者が行う）
-    match /allowedUsers/{email} {
-      allow read: if request.auth != null && request.auth.token.email == email;
-      allow write: if false;
-    }
-
-    // 上記以外はすべて拒否
+    // それ以外はすべて、職員共有アカウントでログインした場合のみ読み書き可
     match /{document=**} {
-      allow read, write: if false;
+      allow read, write: if request.auth != null
+        && request.auth.token.email == "staff@oneness-consultation.app";
     }
   }
 }

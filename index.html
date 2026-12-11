@@ -154,18 +154,14 @@
 <div id="loginView" class="login-wrap hidden">
   <div class="card">
     <h1 style="font-size:20px; margin-top:0;">相談ダイヤル記録</h1>
-    <p class="hint">職員一人ひとりに発行されたID（メールアドレス）とパスワードを入力してください。</p>
-    <div class="field" style="margin-bottom:12px;">
-      <label for="loginEmail">メールアドレス（ID）</label>
-      <input type="email" id="loginEmail" autocomplete="username" placeholder="例：staff@oneness-consultation.app">
-    </div>
+    <p class="hint">職員共有のパスワードを入力してください。</p>
     <div class="field" style="margin-bottom:12px;">
       <label for="loginPassword">パスワード</label>
       <input type="password" id="loginPassword" autocomplete="current-password">
     </div>
     <p class="error" id="loginError"></p>
     <button class="primary" id="loginBtn" style="width:100%;">ログイン</button>
-    <p class="hint" style="margin-top:12px;">記録はクラウド（Firebase）に保存され、許可された職員（管理者が登録したアカウント）だけがアクセスできます。ログインや操作の履歴はアクセスログに記録されます。</p>
+    <p class="hint" style="margin-top:12px;">記録はクラウド（Firebase）に保存され、職員共有パスワードを知っている職員だけがアクセスできます。ログインや操作の履歴はアクセスログに記録されます。</p>
   </div>
 </div>
 
@@ -428,12 +424,12 @@
 <div class="modal-bg" id="settingsModal">
   <div class="modal" style="max-width:560px;">
     <h2>設定（AI読み取り）</h2>
-    <p class="hint">写真・PDF読み取りに使う Google Gemini のAPIキーを登録します。キーはFirestoreに保存され、許可された職員（allowedUsersに登録されたアカウント）だけが読み書きできます（公開コードには含まれません）。取得手順は README.md をご覧ください。</p>
+    <p class="hint">写真・PDF読み取りに使う Google Gemini のAPIキーを登録します。キーはFirestoreに保存され、職員共有アカウントでログインした職員だけが読み書きできます（公開コードには含まれません）。取得手順は README.md をご覧ください。</p>
     <p class="error">【重要】登録できるのは、課金設定済み（有料プラン）のプロジェクトのキーだけです。無料枠のキーは、送信した内容がGoogleの製品改善に使われる場合があるため、個人情報保護の観点から使用禁止です。広報活動記録アプリで使っている課金済みプロジェクトのキーは、そのまま使えます。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiKey">Gemini APIキー</label><input type="password" id="set_geminiKey" autocomplete="off" placeholder="未設定"></div>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiModel">使用モデル</label><input type="text" id="set_geminiModel" placeholder="gemini-3.5-flash"></div>
     <h2 style="margin-top:20px;">設定（Excel書き出し）</h2>
-    <p class="hint">Excel書き出し用パスワードを登録すると、「Excel書き出し」で作るファイルがパスワード付き（暗号化）になります。ファイルを開く時に、ここで登録したパスワードが必要です。パスワードはFirestoreに保存され、許可された職員（allowedUsersに登録されたアカウント）だけが読み書きできます（公開コードには含まれません）。空欄にすると、パスワードなしで書き出します。</p>
+    <p class="hint">Excel書き出し用パスワードを登録すると、「Excel書き出し」で作るファイルがパスワード付き（暗号化）になります。ファイルを開く時に、ここで登録したパスワードが必要です。パスワードはFirestoreに保存され、職員共有アカウントでログインした職員だけが読み書きできます（公開コードには含まれません）。空欄にすると、パスワードなしで書き出します。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_excelPw">Excel書き出し用パスワード</label><input type="password" id="set_excelPw" autocomplete="off" placeholder="未設定"></div>
     <h2 style="margin-top:20px;">設定（閲覧ロック／二重パスワード）</h2>
     <p class="hint">閲覧パスワードを登録すると、相談記録の一覧・詳細を見る時だけ、このパスワードの入力が必要になります（ログインとは別の二重パスワード）。新規登録などの入力作業には不要です。一度解除すれば、ログアウトするまでは再入力なしで見られます。空欄にすると、ロックはかかりません。忘れた場合は、Firebaseコンソールの Firestore「settings/app」から viewPassword の値を削除すると解除できます。</p>
@@ -451,7 +447,7 @@
 <div class="modal-bg" id="accessLogModal">
   <div class="modal" style="max-width:760px;">
     <h2>アクセスログ（最新100件）</h2>
-    <p class="hint">ログイン・表示・作成・編集・削除・書き出し・設定保存の履歴です。ログはアプリからは削除・変更できません。</p>
+    <p class="hint">ログイン・表示・作成・編集・削除・書き出し・設定保存の履歴です。ログイン失敗の記録は下に表示します。ログはアプリからは削除・変更できません。</p>
     <p class="error" id="accessLogError"></p>
     <div id="accessLogBody" style="overflow-x:auto;"></div>
     <div class="form-actions">
@@ -1083,8 +1079,12 @@ const firebaseConfig = {
 };
 /* ================================================================ */
 
+/* ログインはパスワードのみ。メールアドレスは職員共有アカウントで固定する
+   （画面にはメールアドレス入力欄を出さない） */
+const STAFF_EMAIL = "staff@oneness-consultation.app";
 const COLLECTION = "consultations";
 const ACCESS_LOG_COLLECTION = "accessLogs";
+const SECURITY_LOG_COLLECTION = "securityLogs";
 const $ = (id) => document.getElementById(id);
 
 /* ---------- 共通エラー表示 ----------
@@ -1095,7 +1095,7 @@ function isPermissionDenied(e) {
 }
 function errMsg(e, fallback) {
   if (isPermissionDenied(e)) {
-    return "権限がありません。管理者に連絡してください。（このアカウントが許可リストに登録されていない可能性があります）";
+    return "権限がありません。管理者に連絡してください。";
   }
   const m = e && e.message ? String(e.message) : "";
   return fallback + (m ? "：" + m : "");
@@ -1104,7 +1104,7 @@ function loginErrorMessage(e) {
   const code = String((e && e.code) || "");
   if (code.indexOf("permission-denied") >= 0) return "権限がありません。管理者に連絡してください。";
   if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found" || code === "auth/invalid-email") {
-    return "IDまたはパスワードが違います。";
+    return "パスワードが違います。";
   }
   if (code === "auth/too-many-requests") return "ログイン試行が多すぎます。しばらく待ってから再度お試しください。";
   if (code === "auth/network-request-failed") return "通信に失敗しました。ネットワーク接続を確認して、再度お試しください。";
@@ -1127,6 +1127,27 @@ async function logAccess(action, detail) {
     });
   } catch (e) {
     console.warn("access log write failed", e);
+  }
+}
+/* ---------- ログイン失敗ログ ----------
+   ログイン失敗時に、未ログインのまま securityLogs コレクションへ記録する（best effort）。
+   記録するのはエラーコードと端末情報のみ。試行されたパスワードは絶対に記録しない。
+   連続失敗で書き込みが暴走しないよう、前回の書き込みから3秒以内は書かない。 */
+let lastSecLogAt = 0;
+function logLoginFailure(e) {
+  try {
+    if (!fs) return;
+    const now = Date.now();
+    if (now - lastSecLogAt < 3000) return;
+    lastSecLogAt = now;
+    addDoc(collection(fs, SECURITY_LOG_COLLECTION), {
+      at: serverTimestamp(),
+      type: "login_failed",
+      errorCode: String((e && e.code) || "unknown").slice(0, 100),
+      userAgent: String(navigator.userAgent || "").slice(0, 300)
+    }).catch((err) => console.warn("security log write failed", err));
+  } catch (err) {
+    console.warn("security log write failed", err);
   }
 }
 function recordLabel(r) {
@@ -1221,24 +1242,22 @@ function tryUnlock() {
 }
 $("lockBtn").addEventListener("click", tryUnlock);
 $("lockPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
-/* ログインは一人ひとりのID（メールアドレス）＋パスワード方式 */
+/* ログインは職員共有パスワードのみ（メールアドレスは STAFF_EMAIL で固定し、画面には出さない） */
 $("loginBtn").addEventListener("click", async () => {
-  const email = $("loginEmail").value.trim();
   const pw = $("loginPassword").value;
   $("loginError").textContent = "";
-  if (!email) { $("loginError").textContent = "メールアドレス（ID）を入力してください。"; return; }
   if (!pw) { $("loginError").textContent = "パスワードを入力してください。"; return; }
   if (String(firebaseConfig.apiKey).includes("YOUR_")) {
     $("loginError").textContent = "Firebase設定が未入力です。README.md の手順に沿って設定値を貼り付けてください。";
     return;
   }
   try {
-    await signInWithEmailAndPassword(auth, email, pw);
+    await signInWithEmailAndPassword(auth, STAFF_EMAIL, pw);
   } catch (e) {
+    logLoginFailure(e);
     $("loginError").textContent = loginErrorMessage(e);
   }
 });
-$("loginEmail").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginPassword").focus(); });
 $("loginPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
 $("logoutBtn").addEventListener("click", () => signOut(auth));
 
@@ -1746,7 +1765,7 @@ $("quickSaveBtn").addEventListener("click", async () => {
 
 /* ================================================================
    設定（Gemini APIキー）：Firestore の settings/app に保存し、
-   許可された職員（allowedUsersに登録されたアカウント）のアプリから使う。
+   職員共有アカウントでログインしたアプリから使う。
    キーはコード・localStorageには保存しない。
    ================================================================ */
 const SETTINGS_DOC = () => doc(fs, "settings", "app");
@@ -1815,22 +1834,42 @@ async function openAccessLog() {
   $("accessLogModal").classList.add("open");
   $("accessLogError").textContent = "";
   $("accessLogBody").innerHTML = "<p class='hint'>読み込み中…</p>";
+  let html = "";
   try {
     const q = query(collection(fs, ACCESS_LOG_COLLECTION), orderBy("at", "desc"), limit(100));
     const snap = await getDocs(q);
     if (snap.empty) {
-      $("accessLogBody").innerHTML = "<p class='hint'>ログはまだありません。</p>";
-      return;
+      html += "<p class='hint'>ログはまだありません。</p>";
+    } else {
+      const rows = snap.docs.map((d) => {
+        const v = d.data() || {};
+        return "<tr><td style='white-space:nowrap;'>" + esc(fmtLogTime(v.at)) + "</td><td>" + esc(v.email || "") + "</td><td style='white-space:nowrap;'>" + esc(ACTION_LABELS[v.action] || v.action || "") + "</td><td>" + esc(v.detail || "") + "</td></tr>";
+      }).join("");
+      html += "<table class='list'><thead><tr><th>日時</th><th>操作者</th><th>操作</th><th>対象</th></tr></thead><tbody>" + rows + "</tbody></table>";
     }
-    const rows = snap.docs.map((d) => {
-      const v = d.data() || {};
-      return "<tr><td style='white-space:nowrap;'>" + esc(fmtLogTime(v.at)) + "</td><td>" + esc(v.email || "") + "</td><td style='white-space:nowrap;'>" + esc(ACTION_LABELS[v.action] || v.action || "") + "</td><td>" + esc(v.detail || "") + "</td></tr>";
-    }).join("");
-    $("accessLogBody").innerHTML = "<table class='list'><thead><tr><th>日時</th><th>操作者</th><th>操作</th><th>対象</th></tr></thead><tbody>" + rows + "</tbody></table>";
   } catch (e) {
     $("accessLogBody").innerHTML = "";
     $("accessLogError").textContent = errMsg(e, "ログの読み込みに失敗しました");
+    return;
   }
+  /* ログイン失敗ログ（securityLogs、最新50件） */
+  html += "<h3 style='margin:20px 0 8px;'>ログイン失敗（最新50件）</h3>";
+  try {
+    const sq = query(collection(fs, SECURITY_LOG_COLLECTION), orderBy("at", "desc"), limit(50));
+    const ssnap = await getDocs(sq);
+    if (ssnap.empty) {
+      html += "<p class='hint'>ログイン失敗の記録はまだありません。</p>";
+    } else {
+      const srows = ssnap.docs.map((d) => {
+        const v = d.data() || {};
+        return "<tr><td style='white-space:nowrap;'>" + esc(fmtLogTime(v.at)) + "</td><td style='white-space:nowrap;'>" + esc(v.errorCode || "") + "</td><td style='font-size:12px;'>" + esc(v.userAgent || "") + "</td></tr>";
+      }).join("");
+      html += "<table class='list'><thead><tr><th>日時</th><th>エラーコード</th><th>端末情報</th></tr></thead><tbody>" + srows + "</tbody></table>";
+    }
+  } catch (e) {
+    html += "<p class='hint'>ログイン失敗ログを読み込めませんでした。</p>";
+  }
+  $("accessLogBody").innerHTML = html;
 }
 $("accessLogBtn").addEventListener("click", openAccessLog);
 $("accessLogCloseBtn").addEventListener("click", () => $("accessLogModal").classList.remove("open"));
