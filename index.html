@@ -142,7 +142,7 @@
     .form-actions { margin-bottom: 16px; }
     .form-actions button { flex: 1 1 42%; }
     .login-wrap { margin: 24px auto; padding: 0 12px; }
-    #loginBtn { min-height: 48px; }
+    #googleLoginBtn { min-height: 48px; }
     .ai-banner { font-size: 13px; }
     .ocr-panel .toolbar button { flex: 1 1 auto; }
   }
@@ -154,14 +154,11 @@
 <div id="loginView" class="login-wrap hidden">
   <div class="card">
     <h1 style="font-size:20px; margin-top:0;">相談ダイヤル記録</h1>
-    <p class="hint">職員共有のパスワードを入力してください。</p>
-    <div class="field" style="margin-bottom:12px;">
-      <label for="loginPassword">パスワード</label>
-      <input type="password" id="loginPassword" autocomplete="current-password">
-    </div>
+    <p class="hint">職員のGoogleアカウントでログインしてください。許可リストに登録されたアカウントだけが利用できます。</p>
     <p class="error" id="loginError"></p>
-    <button class="primary" id="loginBtn" style="width:100%;">ログイン</button>
-    <p class="hint" style="margin-top:12px;">記録はクラウド（Firebase）に保存され、職員共有パスワードを知っている職員だけがアクセスできます。ログインや操作の履歴はアクセスログに記録されます。</p>
+    <button class="primary" id="googleLoginBtn" style="width:100%;">Googleでログイン</button>
+    <p class="hint" id="loginStatus" style="margin-top:12px;"></p>
+    <p class="hint" style="margin-top:12px;">記録はクラウド（Firebase）に保存され、許可リストに登録された職員のGoogleアカウントだけがアクセスできます。ログインや操作の履歴はアクセスログに、ログインできなかった試行はログイン失敗ログに記録されます。</p>
   </div>
 </div>
 
@@ -424,12 +421,12 @@
 <div class="modal-bg" id="settingsModal">
   <div class="modal" style="max-width:560px;">
     <h2>設定（AI読み取り）</h2>
-    <p class="hint">写真・PDF読み取りに使う Google Gemini のAPIキーを登録します。キーはFirestoreに保存され、職員共有アカウントでログインした職員だけが読み書きできます（公開コードには含まれません）。取得手順は README.md をご覧ください。</p>
+    <p class="hint">写真・PDF読み取りに使う Google Gemini のAPIキーを登録します。キーはFirestoreに保存され、許可リストに登録された職員だけが読み書きできます（公開コードには含まれません）。取得手順は README.md をご覧ください。</p>
     <p class="error">【重要】登録できるのは、課金設定済み（有料プラン）のプロジェクトのキーだけです。無料枠のキーは、送信した内容がGoogleの製品改善に使われる場合があるため、個人情報保護の観点から使用禁止です。広報活動記録アプリで使っている課金済みプロジェクトのキーは、そのまま使えます。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiKey">Gemini APIキー</label><input type="password" id="set_geminiKey" autocomplete="off" placeholder="未設定"></div>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiModel">使用モデル</label><input type="text" id="set_geminiModel" placeholder="gemini-3.5-flash"></div>
     <h2 style="margin-top:20px;">設定（Excel書き出し）</h2>
-    <p class="hint">Excel書き出し用パスワードを登録すると、「Excel書き出し」で作るファイルがパスワード付き（暗号化）になります。ファイルを開く時に、ここで登録したパスワードが必要です。パスワードはFirestoreに保存され、職員共有アカウントでログインした職員だけが読み書きできます（公開コードには含まれません）。空欄にすると、パスワードなしで書き出します。</p>
+    <p class="hint">Excel書き出し用パスワードを登録すると、「Excel書き出し」で作るファイルがパスワード付き（暗号化）になります。ファイルを開く時に、ここで登録したパスワードが必要です。パスワードはFirestoreに保存され、許可リストに登録された職員だけが読み書きできます（公開コードには含まれません）。空欄にすると、パスワードなしで書き出します。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_excelPw">Excel書き出し用パスワード</label><input type="password" id="set_excelPw" autocomplete="off" placeholder="未設定"></div>
     <h2 style="margin-top:20px;">設定（閲覧ロック／二重パスワード）</h2>
     <p class="hint">閲覧パスワードを登録すると、相談記録の一覧・詳細を見る時だけ、このパスワードの入力が必要になります（ログインとは別の二重パスワード）。新規登録などの入力作業には不要です。一度解除すれば、ログアウトするまでは再入力なしで見られます。空欄にすると、ロックはかかりません。忘れた場合は、Firebaseコンソールの Firestore「settings/app」から viewPassword の値を削除すると解除できます。</p>
@@ -1060,7 +1057,7 @@ CD.encryptXlsx = async function (plain, password) {
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, query, orderBy, onSnapshot, writeBatch, getDoc, setDoc, getDocs, limit, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut }
+import { getAuth, GoogleAuthProvider, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 /* ================================================================
@@ -1079,10 +1076,12 @@ const firebaseConfig = {
 };
 /* ================================================================ */
 
-/* ログインはパスワードのみ。メールアドレスは職員共有アカウントで固定する
-   （画面にはメールアドレス入力欄を出さない） */
-const STAFF_EMAIL = "staff@oneness-consultation.app";
+/* ログインは Firebase Authentication の Googleログイン。
+   ログインできても、許可リスト（Firestore の allowedUsers コレクション、
+   ドキュメントID＝メールアドレス）に登録されたアカウントでなければ
+   データには一切アクセスできない（判定は onAuthStateChanged 内で行う）。 */
 const COLLECTION = "consultations";
+const ALLOWLIST_COLLECTION = "allowedUsers";
 const ACCESS_LOG_COLLECTION = "accessLogs";
 const SECURITY_LOG_COLLECTION = "securityLogs";
 const $ = (id) => document.getElementById(id);
@@ -1103,12 +1102,21 @@ function errMsg(e, fallback) {
 function loginErrorMessage(e) {
   const code = String((e && e.code) || "");
   if (code.indexOf("permission-denied") >= 0) return "権限がありません。管理者に連絡してください。";
-  if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found" || code === "auth/invalid-email") {
-    return "パスワードが違います。";
+  if (code === "auth/unauthorized-domain") {
+    return "このサイトのドメインが Firebase に承認されていません。管理者に連絡してください（承認済みドメインへの登録が必要です）。";
   }
-  if (code === "auth/too-many-requests") return "ログイン試行が多すぎます。しばらく待ってから再度お試しください。";
+  if (code === "auth/operation-not-allowed") {
+    return "Googleログインが有効化されていません。管理者に連絡してください（FirebaseコンソールでGoogleプロバイダの有効化が必要です）。";
+  }
   if (code === "auth/network-request-failed") return "通信に失敗しました。ネットワーク接続を確認して、再度お試しください。";
   if (code === "auth/user-disabled") return "このアカウントは無効化されています。管理者に連絡してください。";
+  if (code === "auth/account-exists-with-different-credential") {
+    return "このメールアドレスは別のログイン方法で登録されています。管理者に連絡してください。";
+  }
+  if (code === "auth/redirect-cancelled-by-user" || code === "auth/cancelled-popup-request" || code === "auth/popup-closed-by-user") {
+    return "ログインがキャンセルされました。もう一度お試しください。";
+  }
+  if (code === "auth/too-many-requests") return "ログイン試行が多すぎます。しばらく待ってから再度お試しください。";
   return "ログインできませんでした（" + (code || (e && e.message) || "不明なエラー") + "）";
 }
 
@@ -1129,26 +1137,41 @@ async function logAccess(action, detail) {
     console.warn("access log write failed", e);
   }
 }
-/* ---------- ログイン失敗ログ ----------
-   ログイン失敗時に、未ログインのまま securityLogs コレクションへ記録する（best effort）。
-   記録するのはエラーコードと端末情報のみ。試行されたパスワードは絶対に記録しない。
-   連続失敗で書き込みが暴走しないよう、前回の書き込みから3秒以内は書かない。 */
+/* ---------- ログイン失敗・権限なしログ（securityLogs） ----------
+   ログインに失敗した試行と、ログインできても許可リストに無かった試行を、
+   securityLogs コレクションへ記録する（best effort）。
+   記録するのは種別・エラーコード・メールアドレス・端末情報のみで、
+   パスワード等の秘密情報は絶対に記録しない。
+   連続書き込みで暴走しないよう、前回の書き込みから3秒以内は書かない。 */
 let lastSecLogAt = 0;
-function logLoginFailure(e) {
+function writeSecurityLog(fields) {
   try {
     if (!fs) return;
     const now = Date.now();
     if (now - lastSecLogAt < 3000) return;
     lastSecLogAt = now;
-    addDoc(collection(fs, SECURITY_LOG_COLLECTION), {
+    addDoc(collection(fs, SECURITY_LOG_COLLECTION), Object.assign({
       at: serverTimestamp(),
-      type: "login_failed",
-      errorCode: String((e && e.code) || "unknown").slice(0, 100),
       userAgent: String(navigator.userAgent || "").slice(0, 300)
-    }).catch((err) => console.warn("security log write failed", err));
+    }, fields)).catch((err) => console.warn("security log write failed", err));
   } catch (err) {
     console.warn("security log write failed", err);
   }
+}
+/* ログイン失敗（Googleリダイレクトの結果エラー等） */
+function logLoginFailure(e) {
+  writeSecurityLog({
+    type: "login_failed",
+    errorCode: String((e && e.code) || "unknown").slice(0, 100)
+  });
+}
+/* ログインはできたが許可リストに登録が無かった */
+function logNotAllowlisted(email) {
+  writeSecurityLog({
+    type: "not_allowlisted",
+    errorCode: "not_allowlisted",
+    email: String(email || "").slice(0, 200)
+  });
 }
 function recordLabel(r) {
   if (!r) return "";
@@ -1242,29 +1265,75 @@ function tryUnlock() {
 }
 $("lockBtn").addEventListener("click", tryUnlock);
 $("lockPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
-/* ログインは職員共有パスワードのみ（メールアドレスは STAFF_EMAIL で固定し、画面には出さない） */
-$("loginBtn").addEventListener("click", async () => {
-  const pw = $("loginPassword").value;
+/* ---------- Googleログイン ----------
+   「Googleでログイン」ボタンで Google の画面へリダイレクトし、
+   戻ってきた結果を getRedirectResult で受け取る。
+   処理中はボタンを無効化し、状態表示を出して二重ログインやちらつきを防ぐ。 */
+const googleProvider = new GoogleAuthProvider();
+function setLoginBusy(busy, statusText) {
+  const btn = $("googleLoginBtn");
+  if (btn) btn.disabled = !!busy;
+  if (statusText !== undefined) $("loginStatus").textContent = statusText || "";
+}
+$("googleLoginBtn").addEventListener("click", async () => {
   $("loginError").textContent = "";
-  if (!pw) { $("loginError").textContent = "パスワードを入力してください。"; return; }
   if (String(firebaseConfig.apiKey).includes("YOUR_")) {
     $("loginError").textContent = "Firebase設定が未入力です。README.md の手順に沿って設定値を貼り付けてください。";
     return;
   }
+  setLoginBusy(true, "Googleのログイン画面へ移動します…");
   try {
-    await signInWithEmailAndPassword(auth, STAFF_EMAIL, pw);
+    await signInWithRedirect(auth, googleProvider);
   } catch (e) {
+    setLoginBusy(false, "");
     logLoginFailure(e);
     $("loginError").textContent = loginErrorMessage(e);
   }
 });
-$("loginPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
 $("logoutBtn").addEventListener("click", () => signOut(auth));
 
+/* ---------- 許可リスト判定 ----------
+   ログインしたユーザーのメールが allowedUsers に登録されているか確認する。
+   登録が無い場合はデータに一切触れず、securityLogs に記録してサインアウトする。
+   ログイン方法は問わない（移行期間中、従来方式の残存セッションでも
+   許可リストに登録があればそのまま使える）。 */
+async function checkAllowlist(user) {
+  const email = (user && user.email) || "";
+  if (!email) {
+    await signOut(auth).catch(() => {});
+    showLogin("権限がありません。管理者に連絡してください。（メールアドレスが取得できませんでした）");
+    return false;
+  }
+  let snap;
+  try {
+    snap = await getDoc(doc(fs, ALLOWLIST_COLLECTION, email));
+  } catch (e) {
+    console.error("allowlist check error", e);
+    await signOut(auth).catch(() => {});
+    showLogin("許可リストの確認に失敗しました。通信環境を確認するか、管理者に連絡してください。");
+    return false;
+  }
+  if (snap.exists()) return true;
+  logNotAllowlisted(email);
+  await signOut(auth).catch(() => {});
+  showLogin("権限がありません。管理者に連絡してください。（Googleアカウント " + email + " は許可リストに登録されていません）");
+  return false;
+}
+
 if (auth) {
+  showLogin();
+  setLoginBusy(true, "ログイン処理中です…");
+  /* リダイレクトから戻ってきた結果を受け取る（エラーは失敗ログに記録） */
+  getRedirectResult(auth).catch((e) => {
+    logLoginFailure(e);
+    setLoginBusy(false, "");
+    $("loginError").textContent = loginErrorMessage(e);
+  });
   onAuthStateChanged(auth, async (user) => {
     if (user) {
       currentUserEmail = user.email || "";
+      const allowed = await checkAllowlist(user);
+      if (!allowed) return;
       await loadSettings();
       showApp(user);
       startListener();
@@ -1273,6 +1342,7 @@ if (auth) {
       currentUserEmail = "";
       sessionStorage.removeItem(VIEW_UNLOCK_KEY);
       stopListener();
+      setLoginBusy(false, "");
       showLogin();
     }
   });
@@ -1765,7 +1835,7 @@ $("quickSaveBtn").addEventListener("click", async () => {
 
 /* ================================================================
    設定（Gemini APIキー）：Firestore の settings/app に保存し、
-   職員共有アカウントでログインしたアプリから使う。
+   許可リストに登録された職員のアプリから使う。
    キーはコード・localStorageには保存しない。
    ================================================================ */
 const SETTINGS_DOC = () => doc(fs, "settings", "app");
@@ -1852,19 +1922,21 @@ async function openAccessLog() {
     $("accessLogError").textContent = errMsg(e, "ログの読み込みに失敗しました");
     return;
   }
-  /* ログイン失敗ログ（securityLogs、最新50件） */
-  html += "<h3 style='margin:20px 0 8px;'>ログイン失敗（最新50件）</h3>";
+  /* ログイン失敗・権限なしログ（securityLogs、最新50件） */
+  html += "<h3 style='margin:20px 0 8px;'>ログイン失敗・権限なし（最新50件）</h3>";
   try {
     const sq = query(collection(fs, SECURITY_LOG_COLLECTION), orderBy("at", "desc"), limit(50));
     const ssnap = await getDocs(sq);
     if (ssnap.empty) {
-      html += "<p class='hint'>ログイン失敗の記録はまだありません。</p>";
+      html += "<p class='hint'>ログイン失敗・権限なしの記録はまだありません。</p>";
     } else {
+      const typeLabel = (t) => t === "not_allowlisted" ? "権限なし" : "ログイン失敗";
       const srows = ssnap.docs.map((d) => {
         const v = d.data() || {};
-        return "<tr><td style='white-space:nowrap;'>" + esc(fmtLogTime(v.at)) + "</td><td style='white-space:nowrap;'>" + esc(v.errorCode || "") + "</td><td style='font-size:12px;'>" + esc(v.userAgent || "") + "</td></tr>";
+        const detail = esc(v.errorCode || "") + (v.email ? " / " + esc(v.email) : "");
+        return "<tr><td style='white-space:nowrap;'>" + esc(fmtLogTime(v.at)) + "</td><td style='white-space:nowrap;'>" + esc(typeLabel(v.type)) + "</td><td style='white-space:nowrap;'>" + detail + "</td><td style='font-size:12px;'>" + esc(v.userAgent || "") + "</td></tr>";
       }).join("");
-      html += "<table class='list'><thead><tr><th>日時</th><th>エラーコード</th><th>端末情報</th></tr></thead><tbody>" + srows + "</tbody></table>";
+      html += "<table class='list'><thead><tr><th>日時</th><th>種別</th><th>エラーコード／メール</th><th>端末情報</th></tr></thead><tbody>" + srows + "</tbody></table>";
     }
   } catch (e) {
     html += "<p class='hint'>ログイン失敗ログを読み込めませんでした。</p>";

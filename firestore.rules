@@ -1,39 +1,82 @@
 rules_version = '2';
 
 // 相談ダイヤル記録アプリの Firestore ルール
-// - ログインは職員共有アカウント（staff@oneness-consultation.app）のみ。
-//   そのアカウントでログインした場合だけ読み書きを許可する。
-// - それ以外（未ログイン・別アカウント）は原則すべて拒否する。
-// - 例外は securityLogs（ログイン失敗ログ）だけ：
-//   ログイン失敗は未ログイン状態で起きるため、未ログインでも「検証済みの
-//   ログイン失敗ログ1件」を作ることだけは許可する。読めるのは共有アカウント
-//   のみで、変更・削除は誰にも許可しない。
+// - ログインは Firebase Authentication の Googleログイン。
+// - データにアクセスできるのは、許可リスト（allowedUsers コレクション、
+//   ドキュメントID＝メールアドレス）に登録されたアカウントだけ。
+// - 例外は securityLogs（ログイン失敗・権限なしログ）だけ：
+//   ログイン失敗は未ログイン状態で起きるため、未ログイン／未許可でも
+//   「検証済みのログ1件」を作ることだけは許可する。読めるのは許可リスト
+//   登録者だけで、変更・削除は誰にも許可しない。
+// - allowedUsers の書き込みはコンソールからのみ（ルールでは全面禁止）。
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ログイン失敗ログ
+    // ログイン済みかどうか（メールアドレスを持つこと）
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+    // 許可リストに登録されたアカウントかどうか
+    function isAllowed() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/allowedUsers/$(request.auth.token.email));
+    }
+    // securityLogs に書ける内容の検証
+    // - login_failed：{at, type, errorCode, userAgent} の4フィールドのみ
+    // - not_allowlisted：上記＋ email の5フィールドのみ
+    // - at は serverTimestamp 前提で request.time と一致すること
+    function validSecurityLog() {
+      let d = request.resource.data;
+      let common = d.at == request.time
+        && d.errorCode is string && d.errorCode.size() <= 100
+        && d.userAgent is string && d.userAgent.size() <= 300;
+      return common && (
+        (d.type == "login_failed"
+          && d.keys().hasOnly(["at", "type", "errorCode", "userAgent"])
+          && d.keys().size() == 4)
+        || (d.type == "not_allowlisted"
+          && d.keys().hasOnly(["at", "type", "errorCode", "email", "userAgent"])
+          && d.keys().size() == 5
+          && d.email is string && d.email.size() <= 200)
+      );
+    }
+
+    // 相談記録
+    match /consultations/{docId} {
+      allow read, write: if isAllowed();
+    }
+
+    // アプリ設定（Gemini APIキー・各種パスワード）
+    match /settings/{docId} {
+      allow read, write: if isAllowed();
+    }
+
+    // アクセスログ：作成と閲覧のみ。変更・削除は誰にも許可しない
+    match /accessLogs/{docId} {
+      allow create, read: if isAllowed();
+      allow update, delete: if false;
+    }
+
+    // ログイン失敗・権限なしログ
     match /securityLogs/{docId} {
-      // 未ログインでも作成だけ可。ただしフィールドと値を厳しく検証する
-      // （at は serverTimestamp 前提で request.time と一致すること）
-      allow create: if request.resource.data.keys().hasOnly(["at", "type", "errorCode", "userAgent"])
-        && request.resource.data.keys().size() == 4
-        && request.resource.data.at == request.time
-        && request.resource.data.type == "login_failed"
-        && request.resource.data.errorCode is string
-        && request.resource.data.errorCode.size() <= 100
-        && request.resource.data.userAgent is string
-        && request.resource.data.userAgent.size() <= 300;
-      // 読めるのは職員共有アカウントのみ
-      allow read: if request.auth != null
-        && request.auth.token.email == "staff@oneness-consultation.app";
+      // 未ログイン／未許可でも、検証済みのログ1件を作ることだけ許可する
+      allow create: if validSecurityLog();
+      // 読めるのは許可リスト登録者のみ
+      allow read: if isAllowed();
       // 変更・削除は全面禁止
       allow update, delete: if false;
     }
 
-    // それ以外はすべて、職員共有アカウントでログインした場合のみ読み書き可
+    // 許可リスト：自分のドキュメントだけ閲覧可（アプリのログイン判定用）。
+    // 書き込みは全面禁止し、管理は Firebase コンソールから行う
+    match /allowedUsers/{email} {
+      allow read: if isSignedIn() && request.auth.token.email == email;
+      allow write: if false;
+    }
+
+    // それ以外はすべて拒否
     match /{document=**} {
-      allow read, write: if request.auth != null
-        && request.auth.token.email == "staff@oneness-consultation.app";
+      allow read, write: if false;
     }
   }
 }
