@@ -87,6 +87,65 @@
     dl.detail { grid-template-columns: 100px 1fr; }
     table.list th:nth-child(5), table.list td:nth-child(5) { display: none; }
   }
+
+  /* ================= レスポンシブ対応 ================= */
+  html { -webkit-text-size-adjust: 100%; }
+  body { overflow-x: hidden; }
+  img, video { max-width: 100%; height: auto; }
+  #accessLogBody table.list { min-width: 540px; }
+  #accessLogBody td { word-break: break-word; }
+
+  /* ---- タブレット：641〜1024px ---- */
+  @media (min-width: 641px) and (max-width: 1024px) {
+    main { max-width: 880px; }
+    #formView .grid { grid-template-columns: repeat(2, 1fr); }
+    .modal .grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* ---- PC：1025px〜 ---- */
+  @media (min-width: 1025px) {
+    main { max-width: 1160px; }
+    #formView .grid { grid-template-columns: repeat(3, 1fr); }
+    .modal .grid { grid-template-columns: repeat(2, 1fr); }
+    .modal { max-width: 880px; }
+    .login-wrap { margin-top: 80px; }
+  }
+
+  /* ---- スマホ：〜640px ---- */
+  @media (max-width: 640px) {
+    main { padding: 12px 10px calc(16px + env(safe-area-inset-bottom)); }
+    header.app-header { padding: calc(8px + env(safe-area-inset-top)) 12px 10px; gap: 8px; }
+    header.app-header h1 { font-size: 16px; }
+    header.app-header .user { order: 5; flex-basis: 100%; word-break: break-all; }
+    button { min-height: 44px; }
+    button.small { min-height: 40px; }
+    .field input, .field select, .field textarea,
+    .toolbar input[type="search"], .toolbar select { font-size: 16px; min-height: 44px; }
+    .checks label, .radios label { padding: 5px 2px; }
+    .grid { grid-template-columns: 1fr; }
+    .toolbar input[type="search"] { flex: 1 1 100%; min-width: 0; }
+    .toolbar select { flex: 1 1 auto; min-width: 0; }
+    fieldset { padding: 10px 12px 12px; }
+    /* 一覧表：横スクロールなしで読める形（対象・着地点の列は隠す） */
+    #listCard { padding: 4px 8px !important; }
+    table.list th, table.list td { padding: 8px 4px; font-size: 13px; }
+    table.list th { width: auto !important; }
+    table.list th:nth-child(1) { width: 54px !important; }
+    table.list th:nth-child(6) { width: 46px !important; }
+    table.list th:nth-child(7) { width: 78px !important; }
+    table.list th:nth-child(3), table.list td:nth-child(3) { display: none; }
+    table.list td:nth-child(7) button { width: 100%; padding: 6px 2px; }
+    .badge { font-size: 11px; padding: 1px 6px; white-space: normal; }
+    /* モーダル：画面幅いっぱいに近く、内部スクロール可 */
+    .modal { width: calc(100% - 16px); margin: 10px 0; padding: 16px 14px; }
+    dl.detail { grid-template-columns: 96px 1fr; font-size: 13px; }
+    .form-actions { margin-bottom: 16px; }
+    .form-actions button { flex: 1 1 42%; }
+    .login-wrap { margin: 24px auto; padding: 0 12px; }
+    #loginBtn { min-height: 48px; }
+    .ai-banner { font-size: 13px; }
+    .ocr-panel .toolbar button { flex: 1 1 auto; }
+  }
 </style>
 </head>
 <body>
