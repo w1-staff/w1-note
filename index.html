@@ -158,7 +158,7 @@
     <p class="error" id="loginError"></p>
     <button class="primary" id="googleLoginBtn" style="width:100%;">Googleでログイン</button>
     <p class="hint" id="loginStatus" style="margin-top:12px;"></p>
-    <p class="hint" style="margin-top:12px;">記録はクラウド（Firebase）に保存され、許可リストに登録された職員のGoogleアカウントだけがアクセスできます。ログインや操作の履歴はアクセスログに、ログインできなかった試行はログイン失敗ログに記録されます。</p>
+    <p class="hint" style="margin-top:12px;">記録はクラウドに保存され、許可リストに登録された職員のGoogleアカウントだけがアクセスできます。ログインや操作の履歴はアクセスログに、ログインできなかった試行はログイン失敗ログに記録されます。</p>
   </div>
 </div>
 
@@ -421,15 +421,15 @@
 <div class="modal-bg" id="settingsModal">
   <div class="modal" style="max-width:560px;">
     <h2>設定（AI読み取り）</h2>
-    <p class="hint">写真・PDF読み取りに使う Google Gemini のAPIキーを登録します。キーはFirestoreに保存され、許可リストに登録された職員だけが読み書きできます（公開コードには含まれません）。取得手順は README.md をご覧ください。</p>
+    <p class="hint">写真・PDF読み取りに使う Google Gemini のAPIキーを登録します。キーはクラウドに保存され、許可リストに登録された職員だけが読み書きできます（公開コードには含まれません）。取得手順は README.md をご覧ください。</p>
     <p class="error">【重要】登録できるのは、課金設定済み（有料プラン）のプロジェクトのキーだけです。無料枠のキーは、送信した内容がGoogleの製品改善に使われる場合があるため、個人情報保護の観点から使用禁止です。広報活動記録アプリで使っている課金済みプロジェクトのキーは、そのまま使えます。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiKey">Gemini APIキー</label><input type="password" id="set_geminiKey" autocomplete="off" placeholder="未設定"></div>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiModel">使用モデル</label><input type="text" id="set_geminiModel" placeholder="gemini-3.5-flash"></div>
     <h2 style="margin-top:20px;">設定（Excel書き出し）</h2>
-    <p class="hint">Excel書き出し用パスワードを登録すると、「Excel書き出し」で作るファイルがパスワード付き（暗号化）になります。ファイルを開く時に、ここで登録したパスワードが必要です。パスワードはFirestoreに保存され、許可リストに登録された職員だけが読み書きできます（公開コードには含まれません）。空欄にすると、パスワードなしで書き出します。</p>
+    <p class="hint">Excel書き出し用パスワードを登録すると、「Excel書き出し」で作るファイルがパスワード付き（暗号化）になります。ファイルを開く時に、ここで登録したパスワードが必要です。パスワードはクラウドに保存され、許可リストに登録された職員だけが読み書きできます（公開コードには含まれません）。空欄にすると、パスワードなしで書き出します。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_excelPw">Excel書き出し用パスワード</label><input type="password" id="set_excelPw" autocomplete="off" placeholder="未設定"></div>
     <h2 style="margin-top:20px;">設定（閲覧ロック／二重パスワード）</h2>
-    <p class="hint">閲覧パスワードを登録すると、相談記録の一覧・詳細を見る時だけ、このパスワードの入力が必要になります（ログインとは別の二重パスワード）。新規登録などの入力作業には不要です。一度解除すれば、ログアウトするまでは再入力なしで見られます。空欄にすると、ロックはかかりません。忘れた場合は、Firebaseコンソールの Firestore「settings/app」から viewPassword の値を削除すると解除できます。</p>
+    <p class="hint">閲覧パスワードを登録すると、相談記録の一覧・詳細を見る時だけ、このパスワードの入力が必要になります（ログインとは別の二重パスワード）。新規登録などの入力作業には不要です。一度解除すれば、ログアウトするまでは再入力なしで見られます。空欄にすると、ロックはかかりません。忘れた場合は、管理者に連絡してください（管理側で設定を削除すれば解除できます）。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_viewPw">閲覧パスワード</label><input type="password" id="set_viewPw" autocomplete="off" placeholder="未設定"></div>
     <p class="error" id="settingsError"></p>
     <p class="hint" id="settingsMsg"></p>
@@ -1103,10 +1103,10 @@ function loginErrorMessage(e) {
   const code = String((e && e.code) || "");
   if (code.indexOf("permission-denied") >= 0) return "権限がありません。管理者に連絡してください。";
   if (code === "auth/unauthorized-domain") {
-    return "このサイトのドメインが Firebase に承認されていません。管理者に連絡してください（承認済みドメインへの登録が必要です）。";
+    return "このサイトのドメインが承認されていません。管理者に連絡してください（承認済みドメインへの登録が必要です）。";
   }
   if (code === "auth/operation-not-allowed") {
-    return "Googleログインが有効化されていません。管理者に連絡してください（FirebaseコンソールでGoogleプロバイダの有効化が必要です）。";
+    return "Googleログインが有効化されていません。管理者に連絡してください（管理画面でGoogleログインの有効化が必要です）。";
   }
   if (code === "auth/network-request-failed") return "通信に失敗しました。ネットワーク接続を確認して、再度お試しください。";
   if (code === "auth/user-disabled") return "このアカウントは無効化されています。管理者に連絡してください。";
@@ -1286,7 +1286,7 @@ function setLoginBusy(busy, statusText) {
 $("googleLoginBtn").addEventListener("click", async () => {
   $("loginError").textContent = "";
   if (String(firebaseConfig.apiKey).includes("YOUR_")) {
-    $("loginError").textContent = "Firebase設定が未入力です。README.md の手順に沿って設定値を貼り付けてください。";
+    $("loginError").textContent = "アプリの設定が未入力です。README.md の手順に沿って設定値を貼り付けてください。";
     return;
   }
   setLoginBusy(true, "Googleのログイン画面を開いています…");
@@ -1359,7 +1359,7 @@ if (auth) {
     }
   });
 } else {
-  showLogin("Firebaseの初期化に失敗しました。設定を確認してください。");
+  showLogin("初期化に失敗しました。設定を確認してください。");
 }
 
 /* ---------- Firestore 購読 ---------- */
