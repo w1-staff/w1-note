@@ -142,7 +142,7 @@
     .form-actions { margin-bottom: 16px; }
     .form-actions button { flex: 1 1 42%; }
     .login-wrap { margin: 24px auto; padding: 0 12px; }
-    #googleLoginBtn { min-height: 48px; }
+    #googleLoginBtn, #emailLoginBtn { min-height: 48px; }
     .ai-banner { font-size: 13px; }
     .ocr-panel .toolbar button { flex: 1 1 auto; }
   }
@@ -154,11 +154,26 @@
 <div id="loginView" class="login-wrap hidden">
   <div class="card">
     <h1 style="font-size:20px; margin-top:0;">相談ダイヤル記録</h1>
-    <p class="hint">職員のGoogleアカウントでログインしてください。許可リストに登録されたアカウントだけが利用できます。</p>
+    <p class="hint">Googleアカウント、または業務用メールアドレスとパスワードでログインしてください。許可リストに登録されたアカウントだけが利用できます。</p>
     <p class="error" id="loginError"></p>
     <button class="primary" id="googleLoginBtn" style="width:100%;">Googleでログイン</button>
+    <div style="display:flex; align-items:center; gap:10px; margin:18px 0 6px;">
+      <span style="flex:1; border-top:1px solid var(--border);"></span>
+      <span class="hint">または</span>
+      <span style="flex:1; border-top:1px solid var(--border);"></span>
+    </div>
+    <div class="field" style="margin-bottom:8px;">
+      <label for="loginEmail">メールアドレス</label>
+      <input type="email" id="loginEmail" autocomplete="username" placeholder="業務用メールアドレス">
+    </div>
+    <div class="field" style="margin-bottom:8px;">
+      <label for="loginPassword">パスワード</label>
+      <input type="password" id="loginPassword" autocomplete="current-password">
+    </div>
+    <button class="primary" id="emailLoginBtn" style="width:100%;">メールアドレスでログイン</button>
+    <p class="hint" style="margin-top:10px;"><a href="#" id="resetPasswordLink">パスワードを忘れた方（再設定メールを送る）</a></p>
     <p class="hint" id="loginStatus" style="margin-top:12px;"></p>
-    <p class="hint" style="margin-top:12px;">記録はクラウドに保存され、許可リストに登録された職員のGoogleアカウントだけがアクセスできます。ログインや操作の履歴はアクセスログに、ログインできなかった試行はログイン失敗ログに記録されます。</p>
+    <p class="hint" style="margin-top:12px;">記録はクラウドに保存され、許可リストに登録された職員のアカウントだけがアクセスできます。ログインや操作の履歴はアクセスログに、ログインできなかった試行はログイン失敗ログに記録されます。</p>
   </div>
 </div>
 
@@ -1057,7 +1072,7 @@ CD.encryptXlsx = async function (plain, password) {
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, query, orderBy, onSnapshot, writeBatch, getDoc, setDoc, getDocs, limit, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, getRedirectResult, onAuthStateChanged, signOut }
+import { getAuth, GoogleAuthProvider, signInWithPopup, getRedirectResult, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 /* ================================================================
@@ -1076,10 +1091,11 @@ const firebaseConfig = {
 };
 /* ================================================================ */
 
-/* ログインは Firebase Authentication の Googleログイン。
-   ログインできても、許可リスト（Firestore の allowedUsers コレクション、
-   ドキュメントID＝メールアドレス）に登録されたアカウントでなければ
-   データには一切アクセスできない（判定は onAuthStateChanged 内で行う）。 */
+/* ログインは Firebase Authentication（Googleログイン／メールアドレス＋
+   パスワードの併用）。どちらの方法でも、ログインできたら許可リスト
+   （Firestore の allowedUsers コレクション、ドキュメントID＝メールアドレス）
+   に登録されたアカウントかどうかで判定し、登録が無ければデータには一切
+   アクセスできない（判定は onAuthStateChanged 内で行う）。 */
 const COLLECTION = "consultations";
 const ALLOWLIST_COLLECTION = "allowedUsers";
 const ACCESS_LOG_COLLECTION = "accessLogs";
@@ -1106,7 +1122,13 @@ function loginErrorMessage(e) {
     return "このサイトのドメインが承認されていません。管理者に連絡してください（承認済みドメインへの登録が必要です）。";
   }
   if (code === "auth/operation-not-allowed") {
-    return "Googleログインが有効化されていません。管理者に連絡してください（管理画面でGoogleログインの有効化が必要です）。";
+    return "このログイン方法はまだ有効化されていません。管理者に連絡してください（管理画面でログイン方法の有効化が必要です）。";
+  }
+  if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+    return "メールアドレスまたはパスワードが違います。";
+  }
+  if (code === "auth/invalid-email") {
+    return "メールアドレスの形式が正しくありません。";
   }
   if (code === "auth/network-request-failed") return "通信に失敗しました。ネットワーク接続を確認して、再度お試しください。";
   if (code === "auth/user-disabled") return "このアカウントは無効化されています。管理者に連絡してください。";
@@ -1161,7 +1183,8 @@ function writeSecurityLog(fields) {
     console.warn("security log write failed", err);
   }
 }
-/* ログイン失敗（Googleログインのポップアップ／リダイレクトのエラー等） */
+/* ログイン失敗（Googleログインのポップアップ／リダイレクトのエラー、
+   メールアドレス＋パスワードログインのエラー等） */
 function logLoginFailure(e) {
   writeSecurityLog({
     type: "login_failed",
@@ -1282,6 +1305,8 @@ googleProvider.setCustomParameters({ prompt: "select_account" });
 function setLoginBusy(busy, statusText) {
   const btn = $("googleLoginBtn");
   if (btn) btn.disabled = !!busy;
+  const ebtn = $("emailLoginBtn");
+  if (ebtn) ebtn.disabled = !!busy;
   if (statusText !== undefined) $("loginStatus").textContent = statusText || "";
 }
 $("googleLoginBtn").addEventListener("click", async () => {
@@ -1296,6 +1321,57 @@ $("googleLoginBtn").addEventListener("click", async () => {
     setLoginBusy(false, "");
   } catch (e) {
     setLoginBusy(false, "");
+    logLoginFailure(e);
+    $("loginError").textContent = loginErrorMessage(e);
+  }
+});
+/* ---------- メールアドレス＋パスワードログイン ----------
+   業務用メールアドレス（Googleアカウントではない独自ドメインのメール等）でも
+   ログインできるようにするための導線。利用する職員は、Firebase
+   Authentication にメール/パスワード方式で事前に登録されている必要がある
+   （登録手順は README.md）。成功後は Googleログインと同じく
+   onAuthStateChanged 経由で許可リスト判定に進む。
+   パスワードは認証の引数としてのみ扱い、ログへの記録や保存は一切しない。 */
+$("emailLoginBtn").addEventListener("click", async () => {
+  $("loginError").textContent = "";
+  const email = $("loginEmail").value.trim();
+  const password = $("loginPassword").value;
+  if (!email || !password) {
+    $("loginError").textContent = "メールアドレスとパスワードを入力してください。";
+    return;
+  }
+  if (String(firebaseConfig.apiKey).includes("YOUR_")) {
+    $("loginError").textContent = "アプリの設定が未入力です。README.md の手順に沿って設定値を貼り付けてください。";
+    return;
+  }
+  setLoginBusy(true, "ログインしています…");
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    $("loginPassword").value = "";
+    setLoginBusy(false, "");
+  } catch (e) {
+    setLoginBusy(false, "");
+    logLoginFailure(e);
+    $("loginError").textContent = loginErrorMessage(e);
+  }
+});
+$("loginEmail").addEventListener("keydown", (e) => { if (e.key === "Enter") $("emailLoginBtn").click(); });
+$("loginPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") $("emailLoginBtn").click(); });
+/* パスワード再設定：メールアドレス欄に入力されたアドレス宛に、再設定用の
+   メールを送る。業務用メールは実在するメールボックスのため、メールが
+   届く前提でよい。 */
+$("resetPasswordLink").addEventListener("click", async (ev) => {
+  ev.preventDefault();
+  $("loginError").textContent = "";
+  const email = $("loginEmail").value.trim();
+  if (!email) {
+    $("loginError").textContent = "再設定したいメールアドレスを上の欄に入力してから、このリンクを押してください。";
+    return;
+  }
+  try {
+    await sendPasswordResetEmail(auth, email);
+    $("loginStatus").textContent = "パスワード再設定用のメールを " + email + " 宛に送信しました。メール内の案内に従って再設定してください。";
+  } catch (e) {
     logLoginFailure(e);
     $("loginError").textContent = loginErrorMessage(e);
   }
@@ -1326,7 +1402,7 @@ async function checkAllowlist(user) {
   if (snap.exists()) return true;
   logNotAllowlisted(email);
   await signOut(auth).catch(() => {});
-  showLogin("権限がありません。管理者に連絡してください。（Googleアカウント " + email + " は許可リストに登録されていません）");
+  showLogin("権限がありません。管理者に連絡してください。（" + email + " は許可リストに登録されていません）");
   return false;
 }
 
