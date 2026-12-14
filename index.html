@@ -1278,6 +1278,7 @@ $("lockPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") tr
    過去の復帰・フォールバック用に残してある。
    処理中はボタンを無効化し、状態表示を出して二重ログインやちらつきを防ぐ。 */
 const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: "select_account" });
 function setLoginBusy(busy, statusText) {
   const btn = $("googleLoginBtn");
   if (btn) btn.disabled = !!busy;
