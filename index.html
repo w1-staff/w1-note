@@ -187,7 +187,7 @@
     <h1>相談ダイヤル記録</h1>
     <div class="spacer"></div>
     <span class="user" id="userEmail"></span>
-    <button class="ghost small" id="accessLogBtn">ログ</button>
+    <button class="ghost small hidden" id="accessLogBtn">ログ</button>
     <button class="ghost small hidden" id="passwordChangeBtn">パスワード変更</button>
     <button class="ghost small" id="settingsBtn">設定</button>
     <button class="ghost small" id="logoutBtn">ログアウト</button>
@@ -229,8 +229,8 @@
         <p class="hint" id="emptyMsg" style="padding:10px 4px;">記録がありません。「＋ 新規登録」から追加してください。</p>
       </div>
 
-      <div class="card">
-        <h2 style="font-size:16px; margin-top:0;">データ管理</h2>
+      <div class="card hidden" id="dataManageCard">
+        <h2 style="font-size:16px; margin-top:0;">データ管理（管理者用）</h2>
         <div class="toolbar">
           <button id="exportExcelBtn">Excel書き出し（実績DB形式）</button>
           <button id="importExcelBtn">既存Excelを取り込む</button>
@@ -443,21 +443,53 @@
 <div class="modal-bg" id="settingsModal">
   <div class="modal" style="max-width:560px;">
     <h2>設定（AI読み取り）</h2>
-    <p class="hint">写真・PDF読み取りに使う Google Gemini のAPIキーを登録します。キーはクラウドに保存され、許可リストに登録された職員だけが読み書きできます（公開コードには含まれません）。取得手順は README.md をご覧ください。</p>
+    <p class="hint">写真・PDF読み取りに使う Google Gemini のAPIキーを登録します。キーはこの端末の中にだけ保存されます（クラウドには保存されません）。登録済みの値はこの画面には表示されません。取得手順は README.md をご覧ください。</p>
     <p class="error">【重要】登録できるのは、課金設定済み（有料プラン）のプロジェクトのキーだけです。無料枠のキーは、送信した内容がGoogleの製品改善に使われる場合があるため、個人情報保護の観点から使用禁止です。広報活動記録アプリで使っている課金済みプロジェクトのキーは、そのまま使えます。</p>
-    <div class="field" style="margin-bottom:12px;"><label for="set_geminiKey">Gemini APIキー</label><input type="password" id="set_geminiKey" autocomplete="off" placeholder="未設定"></div>
+    <div class="field" style="margin-bottom:4px;"><label for="set_geminiKey">Gemini APIキー</label><input type="password" id="set_geminiKey" autocomplete="off" placeholder="変更する場合のみ新しいキーを入力"></div>
+    <p class="hint" id="set_geminiKeyStatus" style="margin-bottom:12px;"></p>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiModel">使用モデル</label><input type="text" id="set_geminiModel" placeholder="gemini-3.5-flash"></div>
     <h2 style="margin-top:20px;">設定（Excel書き出し）</h2>
-    <p class="hint">Excel書き出し用パスワードを登録すると、「Excel書き出し」で作るファイルがパスワード付き（暗号化）になります。ファイルを開く時に、ここで登録したパスワードが必要です。パスワードはクラウドに保存され、許可リストに登録された職員だけが読み書きできます（公開コードには含まれません）。空欄にすると、パスワードなしで書き出します。</p>
-    <div class="field" style="margin-bottom:12px;"><label for="set_excelPw">Excel書き出し用パスワード</label><input type="password" id="set_excelPw" autocomplete="off" placeholder="未設定"></div>
+    <p class="hint">Excel書き出し用パスワードを登録すると、「Excel書き出し」で作るファイルがパスワード付き（暗号化）になります。ファイルを開く時に、ここで登録したパスワードが必要です。パスワードはこの端末の中にだけ保存されます（クラウドには保存されません）。登録済みの値はこの画面には表示されません。変更する場合だけ入力してください（未入力のまま保存しても、今のパスワードは消えません）。パスワードなしで書き出したい場合は、下の「解除する」にチェックして保存してください。</p>
+    <div class="field" style="margin-bottom:4px;"><label for="set_excelPw">Excel書き出し用パスワード</label><input type="password" id="set_excelPw" autocomplete="off" placeholder="変更する場合のみ新しいパスワードを入力"></div>
+    <p class="hint" id="set_excelPwStatus" style="margin-bottom:4px;"></p>
+    <div id="set_excelPwClearWrap" style="margin-bottom:12px;"><label style="font-size:13px;"><input type="checkbox" id="set_excelPwClear" style="width:auto;"> Excel書き出し用パスワードを解除する</label></div>
     <h2 style="margin-top:20px;">設定（閲覧ロック／二重パスワード）</h2>
-    <p class="hint">閲覧パスワードを登録すると、相談記録の一覧・詳細を見る時だけ、このパスワードの入力が必要になります（ログインとは別の二重パスワード）。新規登録などの入力作業には不要です。一度解除すれば、ログアウトするまでは再入力なしで見られます。空欄にすると、ロックはかかりません。忘れた場合は、管理者に連絡してください（管理側で設定を削除すれば解除できます）。</p>
-    <div class="field" style="margin-bottom:12px;"><label for="set_viewPw">閲覧パスワード</label><input type="password" id="set_viewPw" autocomplete="off" placeholder="未設定"></div>
+    <p class="hint">閲覧パスワードを登録すると、相談記録の一覧・詳細を見る時だけ、このパスワードの入力が必要になります（ログインとは別の二重パスワード）。新規登録などの入力作業には不要です。一度解除すれば、ログアウトするまでは再入力なしで見られます。変更する場合だけ入力してください（未入力のまま保存しても、今のパスワードは消えません）。ロックを外したい場合は、下の「解除する」にチェックして保存してください。忘れた場合は、管理者に連絡してください（管理側で設定を削除すれば解除できます）。</p>
+    <div class="field" style="margin-bottom:4px;"><label for="set_viewPw">閲覧パスワード</label><input type="password" id="set_viewPw" autocomplete="off" placeholder="変更する場合のみ新しいパスワードを入力"></div>
+    <p class="hint" id="set_viewPwStatus" style="margin-bottom:4px;"></p>
+    <div id="set_viewPwClearWrap" style="margin-bottom:12px;"><label style="font-size:13px;"><input type="checkbox" id="set_viewPwClear" style="width:auto;"> 閲覧パスワードを解除する</label></div>
+    <h2 style="margin-top:20px;">設定（設定パスワード）</h2>
+    <p class="hint">設定パスワードを登録すると、この設定画面を開く時にパスワードの入力が必要になります。APIキーなどの秘密が、ログインしただけでは見えないようにするためのものです。パスワードそのものは保存されず、照合用のハッシュ値だけがこの端末内に保存されます。変更する場合だけ入力してください（6文字以上）。忘れた場合は、管理者に連絡してください。</p>
+    <div class="field" style="margin-bottom:12px;"><label for="set_settingsPw">設定パスワード（新しいパスワード）</label><input type="password" id="set_settingsPw" autocomplete="new-password" placeholder="変更する場合のみ入力"></div>
+    <div class="field" style="margin-bottom:4px;"><label for="set_settingsPwConfirm">設定パスワード（確認）</label><input type="password" id="set_settingsPwConfirm" autocomplete="new-password" placeholder="もう一度入力"></div>
+    <p class="hint" id="set_settingsPwStatus" style="margin-bottom:4px;"></p>
+    <div id="settingsPwRemoveWrap" style="margin-bottom:12px;"><button class="ghost small" id="settingsPwRemoveBtn" type="button">設定パスワードを解除する</button></div>
+    <h2 style="margin-top:20px;">設定ファイル（書き出し・読み込み）</h2>
+    <p class="hint">設定はこの端末の中にだけ保存されます。他の端末へは、この設定ファイル（JSON）で配ります。ファイルにはAPIキーなどの秘密が含まれるため、保管場所と渡し方に注意してください。書き出しは、この設定画面を開けた状態でのみ実行できます。読み込みを選ぶと確認が出て、この端末の設定がファイルの内容で置き換わります。</p>
+    <div class="form-actions" style="justify-content:flex-start;">
+      <button class="ghost small" id="settingsExportBtn" type="button">設定ファイルを書き出す</button>
+      <label class="ghost small" for="settingsImportFile" style="display:inline-block; cursor:pointer; padding:6px 12px; border:1px solid var(--border); border-radius:6px;">設定ファイルを読み込む</label>
+      <input type="file" id="settingsImportFile" accept=".json,application/json" style="display:none;">
+    </div>
     <p class="error" id="settingsError"></p>
     <p class="hint" id="settingsMsg"></p>
     <div class="form-actions">
       <button class="primary" id="settingsSaveBtn">保存する</button>
       <button id="settingsCloseBtn">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 設定パスワード入力モーダル（設定画面のゲート） ============ -->
+<div class="modal-bg" id="settingsGateModal">
+  <div class="modal" style="max-width:480px;">
+    <h2>設定パスワードの入力</h2>
+    <p class="hint">設定画面を開くには、設定パスワードが必要です。</p>
+    <div class="field" style="margin-bottom:12px;"><label for="gate_settingsPw">設定パスワード</label><input type="password" id="gate_settingsPw" autocomplete="off"></div>
+    <p class="error" id="gateError"></p>
+    <div class="form-actions">
+      <button class="primary" id="gateOkBtn">開く</button>
+      <button id="gateCancelBtn">キャンセル</button>
     </div>
   </div>
 </div>
@@ -1182,6 +1214,9 @@ function loginErrorMessage(e) {
    Firestore の accessLogs コレクションに「いつ・誰が・何をしたか」を記録する。
    ログの書き込みに失敗しても本処理は止めない（best effort）。 */
 let currentUserEmail = "";
+/* 管理者フラグ：許可リスト（allowedUsers）の自分のドキュメントに admin: true がある場合のみ true。
+   設定ボタン・ログボタンの表示と、ログ閲覧の可否を決める（書き込み・閲覧の最終的な制限はルール側でも行う）。 */
+let isAdminUser = false;
 async function logAccess(action, detail) {
   try {
     if (!fs || !currentUserEmail) return;
@@ -1321,11 +1356,15 @@ function showApp(user) {
   $("userEmail").textContent = user.email || "";
   const usesPassword = (user.providerData || []).some((p) => p && p.providerId === "password");
   $("passwordChangeBtn").classList.toggle("hidden", !usesPassword);
+  /* ログとデータ管理は管理者だけに表示する（設定は端末内管理のため全員に表示し、設定パスワードで守る） */
+  $("accessLogBtn").classList.toggle("hidden", !isAdminUser);
+  $("dataManageCard").classList.toggle("hidden", !isAdminUser);
 }
 /* 閲覧ロック（二重パスワード）：記録を見る時だけ別パスワードを求める。入力（新規登録）はロックなしでできる */
 const VIEW_UNLOCK_KEY = "cd_view_unlocked";
+const SETTINGS_UNLOCK_KEY = "cd_settings_unlocked";
 function viewLockNeeded() {
-  return !!(appSettings.viewPassword) && sessionStorage.getItem(VIEW_UNLOCK_KEY) !== "1";
+  return !!(appSettings.viewPwHash) && sessionStorage.getItem(VIEW_UNLOCK_KEY) !== "1";
 }
 function applyViewLock() {
   const locked = viewLockNeeded();
@@ -1337,8 +1376,12 @@ function applyViewLock() {
   if (locked) $("listBody").innerHTML = "";
   return locked;
 }
-function tryUnlock() {
-  if ($("lockPassword").value === appSettings.viewPassword) {
+async function tryUnlock() {
+  const input = $("lockPassword").value;
+  /* 閲覧パスワードは端末内にハッシュで保持し、ハッシュ同士で比較する */
+  let ok = false;
+  try { ok = (await sha256Hex(input)) === appSettings.viewPwHash; } catch (e) { ok = false; }
+  if (ok) {
     sessionStorage.setItem(VIEW_UNLOCK_KEY, "1");
     $("lockError").textContent = "";
     $("lockPassword").value = "";
@@ -1514,6 +1557,7 @@ $("passwordChangeSaveBtn").addEventListener("click", async () => {
    ログイン方法は問わない（移行期間中、従来方式の残存セッションでも
    許可リストに登録があればそのまま使える）。 */
 async function checkAllowlist(user) {
+  isAdminUser = false;
   const email = (user && user.email) || "";
   if (!email) {
     await signOut(auth).catch(() => {});
@@ -1529,7 +1573,11 @@ async function checkAllowlist(user) {
     showLogin("許可リストの確認に失敗しました。通信環境を確認するか、管理者に連絡してください。");
     return false;
   }
-  if (snap.exists()) return true;
+  if (snap.exists()) {
+    const d = snap.data() || {};
+    isAdminUser = d.admin === true;
+    return true;
+  }
   logNotAllowlisted(email);
   await signOut(auth).catch(() => {});
   showLogin("権限がありません。管理者に連絡してください。（" + email + " は許可リストに登録されていません）");
@@ -1559,7 +1607,9 @@ if (auth) {
       logAccess("login", "");
     } else {
       currentUserEmail = "";
+      isAdminUser = false;
       sessionStorage.removeItem(VIEW_UNLOCK_KEY);
+      sessionStorage.removeItem(SETTINGS_UNLOCK_KEY);
       stopListener();
       setLoginBusy(false, "");
       showLogin();
@@ -1930,6 +1980,7 @@ function stamp() {
   return d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
 }
 $("exportExcelBtn").addEventListener("click", async () => {
+  if (!isAdminUser) return; /* データ管理は管理者のみ */
   $("dataError").textContent = "";
   if (viewLockNeeded()) { $("dataError").textContent = "記録の閲覧ロックを解除してから書き出してください。"; return; }
   try {
@@ -1959,8 +2010,9 @@ $("exportExcelBtn").addEventListener("click", async () => {
     $("dataError").textContent = errMsg(e, "Excel書き出しに失敗しました");
   }
 });
-$("importExcelBtn").addEventListener("click", () => $("importExcelFile").click());
+$("importExcelBtn").addEventListener("click", () => { if (!isAdminUser) return; $("importExcelFile").click(); });
 $("importExcelFile").addEventListener("change", async (e) => {
+  if (!isAdminUser) return; /* データ管理は管理者のみ */
   const file = e.target.files[0];
   e.target.value = "";
   if (!file) return;
@@ -1987,6 +2039,7 @@ $("importExcelFile").addEventListener("change", async (e) => {
   }
 });
 $("exportJsonBtn").addEventListener("click", () => {
+  if (!isAdminUser) return; /* データ管理は管理者のみ */
   if (viewLockNeeded()) { $("dataError").textContent = "記録の閲覧ロックを解除してから書き出してください。"; return; }
   const blob = new Blob([JSON.stringify(records, null, 1)], { type: "application/json" });
   const a = document.createElement("a");
@@ -1996,8 +2049,9 @@ $("exportJsonBtn").addEventListener("click", () => {
   URL.revokeObjectURL(a.href);
   logAccess("jsonExport", records.length + "件");
 });
-$("importJsonBtn").addEventListener("click", () => $("importJsonFile").click());
+$("importJsonBtn").addEventListener("click", () => { if (!isAdminUser) return; $("importJsonFile").click(); });
 $("importJsonFile").addEventListener("change", async (e) => {
+  if (!isAdminUser) return; /* データ管理は管理者のみ */
   const file = e.target.files[0];
   e.target.value = "";
   if (!file) return;
@@ -2023,6 +2077,7 @@ $("importJsonFile").addEventListener("change", async (e) => {
   }
 });
 $("fixPhoneBtn").addEventListener("click", async () => {
+  if (!isAdminUser) return; /* データ管理は管理者のみ */
   $("dataError").textContent = ""; $("dataMsg").textContent = "";
   if (viewLockNeeded()) { $("dataError").textContent = "記録の閲覧ロックを解除してから実行してください。"; return; }
   const targets = records.filter((r) => CD.fixPhoneNumber(r.phone || "") !== (r.phone || ""));
@@ -2077,55 +2132,227 @@ $("quickSaveBtn").addEventListener("click", async () => {
 });
 
 /* ================================================================
-   設定（Gemini APIキー）：Firestore の settings/app に保存し、
-   許可リストに登録された職員のアプリから使う。
-   キーはコード・localStorageには保存しない。
+   設定（Gemini APIキー等）：この端末の localStorage にだけ保存する。
+   クラウド（データベース）には一切保存しない。配布は「設定ファイル」
+   （JSON）の書き出し・読み込みで行う（管理者がフォルダで保管し、
+   各職員の端末で読み込ませる運用）。
+   保護の仕組み：
+   - 設定パスワード（settingsPwHash）が設定済みの端末では、設定画面を
+     開く前にパスワード入力を求める。保持するのは SHA-256 ハッシュだけ。
+   - APIキー・各種パスワードの実値は設定画面の入力欄に読み込まない
+     （登録状態だけを表示し、変更する場合のみ入力する）。
+   - 閲覧パスワードは平文ではなくハッシュ（viewPwHash）で保持する。
+   - Excel書き出し用パスワードは、書き出し時に暗号化の実物が必要なため
+     端末内に平文で保持する（割り切り。README参照）。
    ================================================================ */
-const SETTINGS_DOC = () => doc(fs, "settings", "app");
-let appSettings = { geminiApiKey: "", geminiModel: "gemini-3.5-flash", excelPassword: "", viewPassword: "" };
+const SETTINGS_STORAGE_KEY = "cd_settings_local";
+const DEFAULT_SETTINGS = { geminiApiKey: "", geminiModel: "gemini-3.5-flash", excelPassword: "", viewPwHash: "", settingsPwHash: "" };
+let appSettings = Object.assign({}, DEFAULT_SETTINGS);
 let settingsLoaded = false;
-async function loadSettings() {
-  if (!fs) return;
+/* SHA-256 ハッシュ（16進文字列）。パスワード類の照合・保持に使う。平文は保持しない */
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+/* 秘密欄の保存値の決定：解除チェックがあれば空、入力があれば入力値、未入力なら既存値を保持する */
+function resolveSecretValue(currentValue, inputValue, clearChecked) {
+  if (clearChecked) return "";
+  if (inputValue) return inputValue;
+  return currentValue || "";
+}
+/* 設定オブジェクトの形を整える（純粋関数：単体テスト対象）。
+   既知のフィールドだけを文字列として取り出し、それ以外は捨てる */
+function normalizeSettings(obj) {
+  const out = Object.assign({}, DEFAULT_SETTINGS);
+  if (!obj || typeof obj !== "object") return out;
+  ["geminiApiKey", "excelPassword", "viewPwHash", "settingsPwHash"].forEach((k) => {
+    if (typeof obj[k] === "string") out[k] = obj[k];
+  });
+  if (typeof obj.geminiModel === "string" && obj.geminiModel) out.geminiModel = obj.geminiModel;
+  return out;
+}
+/* 設定ファイル（JSON文字列）を解析する（純粋関数：単体テスト対象）。
+   壊れたJSONや対象外の形式なら null を返す */
+function parseSettingsFile(text) {
+  let obj;
+  try { obj = JSON.parse(text); } catch (e) { return null; }
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
+  return normalizeSettings(obj);
+}
+/* 設定保存時の更新内容を組み立てる（純粋関数：単体テスト対象）
+   form.settingsPwHash は「新しいハッシュ（文字列）」か「undefined（変更しない）」。
+   form.viewPwHash は form.viewPw のハッシュ（入力が無い場合は "" でよい）。 */
+function buildSettingsUpdate(current, form) {
+  const upd = {};
+  upd.geminiApiKey = resolveSecretValue(current.geminiApiKey, form.geminiKey, false);
+  upd.geminiModel = form.geminiModel || "gemini-3.5-flash";
+  upd.excelPassword = resolveSecretValue(current.excelPassword, form.excelPw, form.excelPwClear);
+  if (form.viewPwClear) {
+    upd.viewPwHash = "";
+  } else if (form.viewPw) {
+    /* 閲覧パスワードはハッシュでだけ保持する */
+    upd.viewPwHash = form.viewPwHash || "";
+  } else {
+    upd.viewPwHash = current.viewPwHash || "";
+  }
+  upd.settingsPwHash = (typeof form.settingsPwHash === "string") ? form.settingsPwHash : (current.settingsPwHash || "");
+  return upd;
+}
+/* 端末内設定の読み込み（localStorage）。クラウドは一切使わない */
+function loadSettings() {
   try {
-    const snap = await getDoc(SETTINGS_DOC());
-    if (snap.exists()) {
-      const d = snap.data() || {};
-      if (typeof d.geminiApiKey === "string") appSettings.geminiApiKey = d.geminiApiKey;
-      if (typeof d.geminiModel === "string" && d.geminiModel) appSettings.geminiModel = d.geminiModel;
-      if (typeof d.excelPassword === "string") appSettings.excelPassword = d.excelPassword;
-      if (typeof d.viewPassword === "string") appSettings.viewPassword = d.viewPassword;
-    }
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (raw) appSettings = normalizeSettings(JSON.parse(raw));
   } catch (e) {
     console.error("settings load error", e);
   }
   settingsLoaded = true;
 }
-function openSettings() {
-  $("set_geminiKey").value = appSettings.geminiApiKey || "";
+/* 端末内設定の保存（localStorage） */
+function saveLocalSettings() {
+  try {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(appSettings));
+    return true;
+  } catch (e) {
+    console.error("settings save error", e);
+    return false;
+  }
+}
+/* 設定画面の入力欄・状態表示を現在の設定に合わせて描き直す。
+   秘密の実値は入力欄に入れず、空欄＋状態表示にする */
+function refreshSettingsModalState() {
+  $("set_geminiKey").value = "";
   $("set_geminiModel").value = appSettings.geminiModel || "gemini-3.5-flash";
-  $("set_excelPw").value = appSettings.excelPassword || "";
-  $("set_viewPw").value = appSettings.viewPassword || "";
+  $("set_excelPw").value = "";
+  $("set_viewPw").value = "";
+  $("set_settingsPw").value = "";
+  $("set_settingsPwConfirm").value = "";
+  $("set_excelPwClear").checked = false;
+  $("set_viewPwClear").checked = false;
+  $("set_geminiKeyStatus").textContent = appSettings.geminiApiKey ? "状態：登録済みです（値は表示されません）" : "状態：未登録です";
+  $("set_excelPwStatus").textContent = appSettings.excelPassword ? "状態：設定済みです（値は表示されません）" : "状態：未設定です";
+  $("set_excelPwClearWrap").style.display = appSettings.excelPassword ? "" : "none";
+  const viewSet = !!(appSettings.viewPwHash);
+  $("set_viewPwStatus").textContent = viewSet ? "状態：設定済みです（値は表示されません）" : "状態：未設定です";
+  $("set_viewPwClearWrap").style.display = viewSet ? "" : "none";
+  $("set_settingsPwStatus").textContent = appSettings.settingsPwHash ? "状態：設定済みです" : "状態：未設定です（設定すると、この画面を開く時にパスワードが必要になります）";
+  $("settingsPwRemoveWrap").style.display = appSettings.settingsPwHash ? "" : "none";
+}
+function showSettingsModal() {
+  refreshSettingsModalState();
   $("settingsError").textContent = "";
   $("settingsMsg").textContent = appSettings.geminiApiKey ? "APIキーは登録済みです。" : "APIキーはまだ登録されていません。";
   $("settingsModal").classList.add("open");
 }
+/* 設定画面を開く：設定パスワードが設定済みの端末では先にゲートを出す。
+   設定は端末内管理のため、開くこと自体は管理者でなくてもよい
+   （秘密の実値は表示されず、変更は設定パスワードで守る運用） */
+async function openSettings() {
+  if (!settingsLoaded) loadSettings();
+  if (appSettings.settingsPwHash && sessionStorage.getItem(SETTINGS_UNLOCK_KEY) !== "1") {
+    $("gate_settingsPw").value = "";
+    $("gateError").textContent = "";
+    $("settingsGateModal").classList.add("open");
+    return;
+  }
+  showSettingsModal();
+}
+async function trySettingsUnlock() {
+  const input = $("gate_settingsPw").value;
+  let ok = false;
+  try { ok = (await sha256Hex(input)) === appSettings.settingsPwHash; } catch (e) { ok = false; }
+  if (ok) {
+    sessionStorage.setItem(SETTINGS_UNLOCK_KEY, "1");
+    $("gate_settingsPw").value = "";
+    $("gateError").textContent = "";
+    $("settingsGateModal").classList.remove("open");
+    showSettingsModal();
+  } else {
+    $("gateError").textContent = "設定パスワードが違います。";
+  }
+}
+$("gateOkBtn").addEventListener("click", trySettingsUnlock);
+$("gate_settingsPw").addEventListener("keydown", (e) => { if (e.key === "Enter") trySettingsUnlock(); });
+$("gateCancelBtn").addEventListener("click", () => { $("gate_settingsPw").value = ""; $("settingsGateModal").classList.remove("open"); });
 $("settingsBtn").addEventListener("click", openSettings);
 $("settingsCloseBtn").addEventListener("click", () => $("settingsModal").classList.remove("open"));
 $("settingsSaveBtn").addEventListener("click", async () => {
-  const key = $("set_geminiKey").value.trim();
-  const model = $("set_geminiModel").value.trim() || "gemini-3.5-flash";
-  const excelPw = $("set_excelPw").value;
-  const viewPw = $("set_viewPw").value;
   $("settingsError").textContent = "";
-  try {
-    await setDoc(SETTINGS_DOC(), { geminiApiKey: key, geminiModel: model, excelPassword: excelPw, viewPassword: viewPw, updatedAt: new Date().toISOString() }, { merge: true });
-    appSettings = { geminiApiKey: key, geminiModel: model, excelPassword: excelPw, viewPassword: viewPw };
-    settingsLoaded = true;
-    $("settingsMsg").textContent = "保存しました。許可された全職員のアプリで使えるようになります。";
-    logAccess("settingsSave", "アプリ設定");
-  } catch (e) {
-    $("settingsError").textContent = errMsg(e, "保存に失敗しました");
+  /* 設定パスワードの新規設定・変更（入力がある場合だけ。6文字以上＋確認一致） */
+  const newSettingsPw = $("set_settingsPw").value;
+  const newSettingsPwConfirm = $("set_settingsPwConfirm").value;
+  let settingsPwHashNew;
+  if (newSettingsPw || newSettingsPwConfirm) {
+    if (newSettingsPw.length < 6) { $("settingsError").textContent = "設定パスワードは6文字以上にしてください。"; return; }
+    if (newSettingsPw !== newSettingsPwConfirm) { $("settingsError").textContent = "設定パスワードの確認入力が一致しません。"; return; }
+    try { settingsPwHashNew = await sha256Hex(newSettingsPw); }
+    catch (e) { $("settingsError").textContent = "設定パスワードの処理に失敗しました。"; return; }
   }
+  const viewPwInput = $("set_viewPw").value;
+  let viewPwHashNew = "";
+  if (viewPwInput) {
+    try { viewPwHashNew = await sha256Hex(viewPwInput); }
+    catch (e) { $("settingsError").textContent = "閲覧パスワードの処理に失敗しました。"; return; }
+  }
+  const upd = buildSettingsUpdate(appSettings, {
+    geminiKey: $("set_geminiKey").value.trim(),
+    geminiModel: $("set_geminiModel").value.trim(),
+    excelPw: $("set_excelPw").value,
+    excelPwClear: $("set_excelPwClear").checked,
+    viewPw: viewPwInput,
+    viewPwClear: $("set_viewPwClear").checked,
+    viewPwHash: viewPwHashNew,
+    settingsPwHash: settingsPwHashNew
+  });
+  appSettings = Object.assign({}, appSettings, upd);
+  settingsLoaded = true;
+  if (!saveLocalSettings()) { $("settingsError").textContent = "この端末への保存に失敗しました。ブラウザの設定を確認してください。"; return; }
+  if (settingsPwHashNew) sessionStorage.setItem(SETTINGS_UNLOCK_KEY, "1");
+  refreshSettingsModalState();
+  $("settingsMsg").textContent = "保存しました（この端末にだけ保存されます）。他の端末へは「設定ファイルの書き出し・読み込み」で配ってください。";
+  logAccess("settingsSave", "アプリ設定（端末内）");
+  if (typeof renderList === "function") renderList();
+});
+/* 設定パスワードの解除（確認ダイアログ付き。その場で保存する） */
+$("settingsPwRemoveBtn").addEventListener("click", async () => {
+  if (!window.confirm("設定パスワードを解除しますか？\n解除すると、パスワードなしで設定画面を開けるようになります。")) return;
+  $("settingsError").textContent = "";
+  appSettings.settingsPwHash = "";
+  if (!saveLocalSettings()) { $("settingsError").textContent = "この端末への保存に失敗しました。ブラウザの設定を確認してください。"; return; }
+  sessionStorage.removeItem(SETTINGS_UNLOCK_KEY);
+  refreshSettingsModalState();
+  $("settingsMsg").textContent = "設定パスワードを解除しました。";
+  logAccess("settingsSave", "設定パスワード解除");
+});
+/* 設定ファイルの書き出し：この端末の設定をJSONファイルとしてダウンロードする。
+   秘密を含むため、実行できるのは設定画面を開けた状態（ゲート通過後）だけ */
+$("settingsExportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(appSettings, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "相談ダイヤル設定.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  $("settingsMsg").textContent = "設定ファイルを書き出しました。APIキーなどの秘密を含むので、保管場所と渡し方に注意してください。";
+  logAccess("settingsSave", "設定ファイル書き出し");
+});
+/* 設定ファイルの読み込み：選んだJSONをこの端末の設定として取り込む（確認ダイアログ付き） */
+$("settingsImportFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  $("settingsError").textContent = "";
+  let parsed = null;
+  try { parsed = parseSettingsFile(await file.text()); } catch (err) { parsed = null; }
+  if (!parsed) { $("settingsError").textContent = "設定ファイルを読み込めませんでした。書き出したJSONファイルを選んでください。"; return; }
+  if (!window.confirm("この設定ファイルの内容で、この端末の設定を上書きしますか？\n（今の端末内設定は置き換わります）")) return;
+  appSettings = parsed;
+  settingsLoaded = true;
+  if (!saveLocalSettings()) { $("settingsError").textContent = "この端末への保存に失敗しました。ブラウザの設定を確認してください。"; return; }
+  refreshSettingsModalState();
+  $("settingsMsg").textContent = "設定ファイルを読み込みました。この端末の設定が置き換わりました。";
+  logAccess("settingsSave", "設定ファイル読み込み");
+  if (typeof renderList === "function") renderList();
 });
 
 /* ================================================================
@@ -2145,6 +2372,8 @@ function fmtLogTime(ts) {
   } catch (e) { return ""; }
 }
 async function openAccessLog() {
+  /* ログの閲覧は管理者のみ（ボタン非表示に加え、処理自体も管理者以外では動かさない） */
+  if (!isAdminUser) return;
   $("accessLogModal").classList.add("open");
   $("accessLogError").textContent = "";
   $("accessLogBody").innerHTML = "<p class='hint'>読み込み中…</p>";
@@ -2251,7 +2480,7 @@ async function runOcr(files) {
   $("ocrError").textContent = "";
   if (!settingsLoaded) await loadSettings();
   if (!appSettings.geminiApiKey) {
-    $("ocrError").textContent = "Gemini APIキーが未設定です。先に「設定（AI読み取り）」からキーを登録してください。";
+    $("ocrError").textContent = "この端末ではAPIキーが未設定です。管理者に設定ファイルの読み込みを依頼してください。";
     openSettings();
     return;
   }
