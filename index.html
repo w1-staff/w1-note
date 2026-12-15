@@ -67,6 +67,10 @@
   .inline-text { flex: 1; min-width: 140px; }
   .row-flex { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .hint { font-size: 12px; color: var(--muted); }
+  .input-clear-wrap { position: relative; display: block; }
+  .input-clear-wrap input { padding-right: 38px; }
+  .clear-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; min-height: 26px; padding: 0; border-radius: 50%; background: #eef2fa; color: #556; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+  .clear-btn:hover { background: #dbe5f7; }
   .form-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 20px 0 40px; }
   .login-wrap { max-width: 420px; margin: 60px auto; padding: 0 16px; }
   .error { color: var(--danger); font-size: 14px; min-height: 1.2em; }
@@ -234,12 +238,14 @@
           <button id="exportJsonBtn">JSONバックアップ</button>
           <button id="importJsonBtn">JSON読み込み</button>
           <input type="file" id="importJsonFile" accept=".json" class="hidden">
+          <button id="fixPhoneBtn">電話番号の先頭0を直す</button>
         </div>
         <p class="hint">
           「Excel書き出し」は、既存の相談ダイヤル実績DBと同じ形式（データ／集計／入力ガイドの3シート）でダウンロードします。
           集計シートの数式も入るので、そのまま実績集計に使えます。<br>
           設定画面で「Excel書き出し用パスワード」を登録しておくと、書き出すファイルがパスワード付き（暗号化）になり、開く時にパスワードが必要になります。<br>
-          「既存Excelを取り込む」は、移行時に一度だけ使う想定です。同じファイルを2回取り込むと重複登録されるのでご注意ください。
+          「既存Excelを取り込む」は、移行時に一度だけ使う想定です。同じファイルを2回取り込むと重複登録されるのでご注意ください。<br>
+          「電話番号の先頭0を直す」は、Excelから取り込んだ記録で電話番号の先頭の「0」が欠けているものを直します（数字のみ・9〜10桁で、先頭が0でない番号だけが対象です）。
         </p>
         <p class="error" id="dataError"></p>
         <p class="hint" id="dataMsg"></p>
@@ -268,7 +274,7 @@
           <legend>基本情報</legend>
           <div class="grid">
             <div class="field"><label for="f_date">受付日 *</label><input type="date" id="f_date" required></div>
-            <div class="field"><label for="f_staff">担当</label><input type="text" id="f_staff" list="staffList" placeholder="担当者名"><datalist id="staffList"></datalist></div>
+            <div class="field"><label for="f_staff">担当</label><span class="input-clear-wrap"><input type="text" id="f_staff" list="staffList" placeholder="担当者名"><button type="button" class="clear-btn" data-clear-for="f_staff" aria-label="担当の入力を消す">×</button></span><datalist id="staffList"></datalist></div>
             <div class="field"><label for="f_medium">媒体（Excel集計用）</label>
               <select id="f_medium"><option value="">（未選択）</option><option>電話</option><option>LINE</option><option>メール</option></select></div>
             <div class="field"><label for="f_region">地域（Excel集計用）</label><input type="text" id="f_region" placeholder="都道府県名など（例：東京）"></div>
@@ -289,7 +295,7 @@
           <legend>相談者の方</legend>
           <div class="grid">
             <div class="field"><label for="f_callerName">お名前</label><input type="text" id="f_callerName"></div>
-            <div class="field"><label for="f_relation">当事者との関係</label><input type="text" id="f_relation" list="relationList" placeholder="本人 / 母 / 父 など"><datalist id="relationList"></datalist></div>
+            <div class="field"><label for="f_relation">当事者との関係</label><span class="input-clear-wrap"><input type="text" id="f_relation" list="relationList" placeholder="本人 / 母 / 父 など"><button type="button" class="clear-btn" data-clear-for="f_relation" aria-label="当事者との関係の入力を消す">×</button></span><datalist id="relationList"></datalist></div>
             <div class="field"><label for="f_callerAddress">お住まい</label><input type="text" id="f_callerAddress"></div>
             <div class="field"><label for="f_phone">電話番号</label><input type="tel" id="f_phone"></div>
           </div>
@@ -312,7 +318,7 @@
           <div class="checks" id="targetChecks"></div>
           <div class="grid" style="margin-top:10px;">
             <div class="field"><label for="f_targetsOther">依存対象「その他」の内容</label><input type="text" id="f_targetsOther"></div>
-            <div class="field"><label for="f_mainTarget">主な対象（Excel「対象」列・集計用）</label><input type="text" id="f_mainTarget" list="mainTargetList" placeholder="集計カテゴリから選択／自由入力"><datalist id="mainTargetList"></datalist></div>
+            <div class="field"><label for="f_mainTarget">主な対象（Excel「対象」列・集計用）</label><span class="input-clear-wrap"><input type="text" id="f_mainTarget" list="mainTargetList" placeholder="集計カテゴリから選択／自由入力"><button type="button" class="clear-btn" data-clear-for="f_mainTarget" aria-label="主な対象の入力を消す">×</button></span><datalist id="mainTargetList"></datalist></div>
           </div>
           <p class="hint">主な対象は、チェックした依存対象から自動で候補が入ります（集計カテゴリ名に読み替えたもの）。必要に応じて修正してください。</p>
         </fieldset>
@@ -371,7 +377,7 @@
           <div class="grid">
             <div class="field"><label for="f_progress">進捗</label>
               <select id="f_progress"><option value="">（未選択）</option><option>対応中</option><option>フォローアップ中</option><option>終了</option><option>フラワー依頼</option></select></div>
-            <div class="field"><label for="f_outcome">最終的な着地点</label><input type="text" id="f_outcome" list="outcomeList" placeholder="1つ選択（集計の最重要項目）"><datalist id="outcomeList"></datalist></div>
+            <div class="field"><label for="f_outcome">最終的な着地点</label><span class="input-clear-wrap"><input type="text" id="f_outcome" list="outcomeList" placeholder="1つ選択（集計の最重要項目）"><button type="button" class="clear-btn" data-clear-for="f_outcome" aria-label="最終的な着地点の入力を消す">×</button></span><datalist id="outcomeList"></datalist></div>
           </div>
           <div style="margin-top:12px;">
             <span class="group-label">つなぎ先・関連課題（該当すべて）</span>
@@ -814,6 +820,15 @@ CD.buildWorkbook = function (records) {
   return wb;
 };
 
+/* ---- 電話番号の先頭0の補正 ----
+   元のExcelで数値として保存されていた番号は、先頭の0が落ちている（例：090…が「9072969457」）。
+   数字だけ・9〜10桁・先頭が0でない場合に限り、先頭に「0」を付ける。ハイフン付き等の文字列はそのまま返す。 */
+CD.fixPhoneNumber = function (v) {
+  var s = (v === null || v === undefined) ? "" : String(v);
+  if (/^\d{9,10}$/.test(s) && s.charAt(0) !== "0") return "0" + s;
+  return s;
+};
+
 /* ---- 既存Excel（データシート）→ レコード配列への変換（移行・取り込み用） ---- */
 CD.parseDataSheet = function (wb) {
   var ws = wb.Sheets["データ"];
@@ -845,7 +860,7 @@ CD.parseDataSheet = function (wb) {
     rec.mainTarget = toStr(row[5]);
     rec.age = toStr(row[6]);
     rec.gender = toStr(row[7]);
-    rec.phone = toStr(row[8]);
+    rec.phone = CD.fixPhoneNumber(toStr(row[8]));
     rec.staff = toStr(row[9]);
     rec.progress = toStr(row[10]);
     rec.outcome = toStr(row[11]);
@@ -1244,11 +1259,24 @@ function buildChecks(containerId, items, name) {
   el.innerHTML = items.map((item) =>
     `<label><input type="checkbox" name="${name}" value="${esc(item)}"> ${esc(item)}</label>`).join("");
 }
-function buildRadios(container, items, name, includeBlank = true) {
-  const opts = includeBlank ? ["", ...items] : items;
-  container.innerHTML = opts.map((item) =>
-    `<label><input type="radio" name="${name}" value="${esc(item)}"> ${item === "" ? "未選択" : esc(item)}</label>`).join("");
+function buildRadios(container, items, name) {
+  container.innerHTML = items.map((item) =>
+    `<label><input type="radio" name="${name}" value="${esc(item)}"> ${esc(item)}</label>`).join("");
 }
+/* ラジオはトグル式：「未選択」の選択肢は置かず、選択中のものをもう一度タップすると
+   チェックが外れて未選択（""）に戻せる。dataset.cdChecked に「前回タップ／初期表示の
+   時点で選択されていたか」を保持して、再タップかどうかを判定する。 */
+document.addEventListener("click", (e) => {
+  const rb = e.target;
+  if (!rb || rb.tagName !== "INPUT" || rb.type !== "radio") return;
+  if (rb.dataset.cdChecked === "1") {
+    rb.checked = false;
+    rb.dataset.cdChecked = "";
+    rb.dispatchEvent(new Event("change", { bubbles: true }));
+  } else {
+    document.querySelectorAll(`input[type="radio"][name="${rb.name}"]`).forEach((o) => { o.dataset.cdChecked = o === rb ? "1" : ""; });
+  }
+});
 buildChecks("routeChecks", CD.ROUTE_ITEMS, "route");
 buildRadios($("routeNetRadios"), CD.ROUTE_NET, "routeNet");
 buildChecks("targetChecks", CD.TARGET_ITEMS, "targets");
@@ -1270,6 +1298,16 @@ $("staffList").innerHTML = CD.STAFF_KNOWN.map((s) => `<option value="${esc(s)}">
 $("relationList").innerHTML = CD.RELATIONS.map((s) => `<option value="${esc(s)}">`).join("");
 $("outcomeList").innerHTML = CD.OUTCOMES.map((s) => `<option value="${esc(s)}">`).join("");
 $("mainTargetList").innerHTML = CD.MAIN_TARGET_SUGGESTIONS.map((s) => `<option value="${esc(s)}">`).join("");
+/* 候補付き入力欄の「×」ボタン：入力を空にしてフォーカスを戻し、候補を選び直せるようにする */
+document.querySelectorAll(".clear-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const input = $(btn.getAttribute("data-clear-for"));
+    if (!input) return;
+    input.value = "";
+    input.focus();
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+});
 
 /* ---------- 認証 ---------- */
 function showLogin(msg) {
@@ -1692,7 +1730,10 @@ function getChecks(name) {
   return Array.from(document.querySelectorAll(`input[name="${name}"]:checked`)).map((cb) => cb.value);
 }
 function setRadio(name, value) {
-  document.querySelectorAll(`input[name="${name}"]`).forEach((rb) => { rb.checked = rb.value === (value || ""); });
+  document.querySelectorAll(`input[name="${name}"]`).forEach((rb) => {
+    rb.checked = rb.value === (value || "");
+    rb.dataset.cdChecked = rb.checked ? "1" : "";
+  });
 }
 function getRadio(name) {
   const el = document.querySelector(`input[name="${name}"]:checked`);
@@ -1981,6 +2022,27 @@ $("importJsonFile").addEventListener("change", async (e) => {
     $("dataError").textContent = errMsg(err, "JSON読み込みに失敗しました");
   }
 });
+$("fixPhoneBtn").addEventListener("click", async () => {
+  $("dataError").textContent = ""; $("dataMsg").textContent = "";
+  if (viewLockNeeded()) { $("dataError").textContent = "記録の閲覧ロックを解除してから実行してください。"; return; }
+  const targets = records.filter((r) => CD.fixPhoneNumber(r.phone || "") !== (r.phone || ""));
+  if (!targets.length) { $("dataMsg").textContent = "先頭の「0」が欠けている電話番号はありませんでした。"; return; }
+  if (!confirm("電話番号の先頭の「0」が欠けている記録が " + targets.length + " 件あります。\n対象は、数字のみ・9〜10桁で先頭が0でない番号だけです。\n先頭に「0」を付けて直しますか？")) return;
+  try {
+    const nowIso = new Date().toISOString();
+    for (let i = 0; i < targets.length; i += 400) {
+      const batch = writeBatch(fs);
+      targets.slice(i, i + 400).forEach((r) => {
+        batch.update(doc(fs, COLLECTION, r.id), { phone: CD.fixPhoneNumber(r.phone), updatedAt: nowIso });
+      });
+      await batch.commit();
+    }
+    $("dataMsg").textContent = targets.length + "件の電話番号の先頭0を直しました。";
+    logAccess("phoneFix", targets.length + "件");
+  } catch (e) {
+    $("dataError").textContent = errMsg(e, "電話番号の修正に失敗しました");
+  }
+});
 
 /* ================================================================
    進捗・着地点のクイック更新（一覧から直接）
@@ -2072,7 +2134,7 @@ $("settingsSaveBtn").addEventListener("click", async () => {
 const ACTION_LABELS = {
   login: "ログイン", view: "詳細表示", create: "新規作成", update: "編集保存",
   delete: "削除", excelExport: "Excel書き出し", jsonExport: "JSON書き出し", settingsSave: "設定保存",
-  passwordChange: "パスワード変更"
+  passwordChange: "パスワード変更", phoneFix: "電話番号の先頭0修正"
 };
 function fmtLogTime(ts) {
   try {
