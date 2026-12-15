@@ -193,7 +193,7 @@
     <span class="user" id="userEmail"></span>
     <button class="ghost small hidden" id="accessLogBtn">ログ</button>
     <button class="ghost small hidden" id="passwordChangeBtn">パスワード変更</button>
-    <button class="ghost small" id="settingsBtn">設定</button>
+    <button class="ghost small hidden" id="settingsBtn">設定</button>
     <button class="ghost small" id="logoutBtn">ログアウト</button>
   </header>
   <main>
@@ -1359,7 +1359,7 @@ function loginErrorMessage(e) {
    ログの書き込みに失敗しても本処理は止めない（best effort）。 */
 let currentUserEmail = "";
 /* 管理者フラグ：許可リスト（allowedUsers）の自分のドキュメントに admin: true がある場合のみ true。
-   設定ボタン・ログボタンの表示と、ログ閲覧の可否を決める（書き込み・閲覧の最終的な制限はルール側でも行う）。 */
+   設定・ログ・データ管理の表示と、設定を開けるかどうか・ログ閲覧の可否を決める（書き込み・閲覧の最終的な制限はルール側でも行う）。 */
 let isAdminUser = false;
 async function logAccess(action, detail) {
   try {
@@ -1500,9 +1500,10 @@ function showApp(user) {
   $("userEmail").textContent = user.email || "";
   const usesPassword = (user.providerData || []).some((p) => p && p.providerId === "password");
   $("passwordChangeBtn").classList.toggle("hidden", !usesPassword);
-  /* ログとデータ管理は管理者だけに表示する（設定は端末内管理のため全員に表示し、設定パスワードで守る） */
+  /* ログ・データ管理・設定は管理者だけに表示する */
   $("accessLogBtn").classList.toggle("hidden", !isAdminUser);
   $("dataManageCard").classList.toggle("hidden", !isAdminUser);
+  $("settingsBtn").classList.toggle("hidden", !isAdminUser);
 }
 /* 閲覧ロック（二重パスワード）：記録を見る時だけ別パスワードを求める。入力（新規登録）はロックなしでできる */
 const VIEW_UNLOCK_KEY = "cd_view_unlocked";
@@ -2431,10 +2432,12 @@ function showSettingsModal() {
   $("settingsMsg").textContent = appSettings.geminiApiKey ? "APIキーは登録済みです。" : "APIキーはまだ登録されていません。";
   $("settingsModal").classList.add("open");
 }
-/* 設定画面を開く：設定パスワードが設定済みの端末では先にゲートを出す。
-   設定は端末内管理のため、開くこと自体は管理者でなくてもよい
-   （秘密の実値は表示されず、変更は設定パスワードで守る運用） */
+/* 設定画面を開く：開けるのは管理者だけ（入口でガードする）。
+   そのうえで、設定パスワードが設定済みの端末では先にゲートを出す（二重保護）。
+   一般職員の端末への初期設定は、管理者がその端末で自分のアカウントでログインして行う。
+   端末内設定はアカウントに紐づかないため、設定後に一般職員がログインし直しても設定は端末に残る。 */
 async function openSettings() {
+  if (!isAdminUser) return;
   if (!settingsLoaded) loadSettings();
   if (appSettings.settingsPwHash && sessionStorage.getItem(SETTINGS_UNLOCK_KEY) !== "1") {
     $("gate_settingsPw").value = "";
