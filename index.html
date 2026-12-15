@@ -42,6 +42,10 @@
   .toolbar input[type="search"], .toolbar select { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
   .toolbar input[type="search"] { flex: 1; min-width: 180px; }
   .count { color: var(--muted); font-size: 13px; }
+  .pager { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 4px 6px; }
+  .pager button { min-width: 88px; }
+  .pager button:disabled { opacity: .45; cursor: default; }
+  .pager .page-info { color: var(--muted); font-size: 14px; white-space: nowrap; }
   table.list { width: 100%; border-collapse: collapse; }
   table.list th, table.list td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; vertical-align: top; }
   table.list th { background: #eef2fa; font-size: 13px; }
@@ -226,6 +230,11 @@
           </thead>
           <tbody id="listBody"></tbody>
         </table>
+        <div class="pager hidden" id="listPager">
+          <button type="button" id="pagePrevBtn">前へ</button>
+          <span class="page-info" id="pageInfo"></span>
+          <button type="button" id="pageNextBtn">次へ</button>
+        </div>
         <p class="hint" id="emptyMsg" style="padding:10px 4px;">記録がありません。「＋ 新規登録」から追加してください。</p>
       </div>
 
@@ -233,6 +242,7 @@
         <h2 style="font-size:16px; margin-top:0;">データ管理（管理者用）</h2>
         <div class="toolbar">
           <button id="exportExcelBtn">Excel書き出し（実績DB形式）</button>
+          <button id="exportCsvBtn">CSV書き出し（データ＋集計）</button>
           <button id="importExcelBtn">既存Excelを取り込む</button>
           <input type="file" id="importExcelFile" accept=".xlsx,.xls" class="hidden">
           <button id="exportJsonBtn">JSONバックアップ</button>
@@ -243,6 +253,8 @@
         <p class="hint">
           「Excel書き出し」は、既存の相談ダイヤル実績DBと同じ形式（データ／集計／入力ガイドの3シート）でダウンロードします。
           集計シートの数式も入るので、そのまま実績集計に使えます。<br>
+          「CSV書き出し」は、データと集計の2つのCSVファイルをダウンロードします（集計はアプリ側で計算した実数の表です）。
+          CSVにはパスワード暗号化はありません。また、電話番号はExcelで直接開くと数値として扱われ、先頭の「0」が落ちて見える場合があります。<br>
           設定画面で「Excel書き出し用パスワード」を登録しておくと、書き出すファイルがパスワード付き（暗号化）になり、開く時にパスワードが必要になります。<br>
           「既存Excelを取り込む」は、移行時に一度だけ使う想定です。同じファイルを2回取り込むと重複登録されるのでご注意ください。<br>
           「電話番号の先頭0を直す」は、Excelから取り込んだ記録で電話番号の先頭の「0」が欠けているものを直します（数字のみ・9〜10桁で、先頭が0でない番号だけが対象です）。
@@ -850,6 +862,138 @@ CD.buildWorkbook = function (records) {
   XLSX.utils.book_append_sheet(wb, CD.buildSummarySheet(records), "集計");
   XLSX.utils.book_append_sheet(wb, CD.buildGuideSheet(), "入力ガイド");
   return wb;
+};
+
+/* ================================================================
+   CSV書き出し（データCSV＋集計CSV）
+   集計は「集計」シートの数式（COUNTIF等）と同じ数え方を、アプリ側で
+   実数として計算する。合計の基準は Excel の COUNTA(受付列)＝
+   受付日が入っている件数（受付日が空の記録は合計に含めない）。
+   ================================================================ */
+CD.csvEscape = function (v) {
+  if (v === null || v === undefined) return "";
+  var s = String(v);
+  return /[",\r\n]/.test(s) ? "\"" + s.replace(/"/g, "\"\"") + "\"" : s;
+};
+function csvLine(arr) {
+  return arr.map(function (v) { return CD.csvEscape(v); }).join(",");
+}
+/* 年齢セル（数値または文字列）→ 年代文字列（Z列の数式と同じ） */
+function ageBandOf(ageVal) {
+  if (ageVal === "" || ageVal === null || ageVal === undefined) return "";
+  return typeof ageVal === "number" ? Math.floor(ageVal / 10) * 10 + "代" : String(ageVal);
+}
+
+/* ---- データCSV：「データ」シートと同じ列構成（A〜AA）。
+   Y〜AAの内部計算列は数式ではなく計算した値を入れる ---- */
+CD.buildDataCsv = function (records) {
+  var sorted = records.slice().sort(function (a, b) {
+    return String(a.createdAt || a.date || "") < String(b.createdAt || b.date || "") ? -1 : 1;
+  });
+  var lines = [csvLine(CD.DATA_HEADERS)];
+  var row2 = [];
+  for (var i = 0; i < 27; i++) row2.push("");
+  row2[12] = "つなぎ先・関連課題（複数選択可、該当は○）";
+  lines.push(csvLine(row2));
+  var staffSeen = {}, regionSeen = {}, staffMax = 0, regionMax = 0;
+  sorted.forEach(function (rec0) {
+    var rec = CD.normalize(rec0);
+    var row = CD.recordToRow(rec); /* 24要素（A〜X）。Aは日付型か "" */
+    row[0] = /^\d{4}-\d{2}-\d{2}$/.test(rec.date) ? rec.date : "";
+    /* Y：担当が初登場の行だけ通し番号（数式の COUNTIF＋MAX と同じ） */
+    var y = "";
+    if (rec.staff && !staffSeen[rec.staff]) { staffSeen[rec.staff] = 1; staffMax++; y = staffMax; }
+    /* AA：地域が初登場の行だけ通し番号 */
+    var aa = "";
+    if (rec.region && !regionSeen[rec.region]) { regionSeen[rec.region] = 1; regionMax++; aa = regionMax; }
+    row.push(y, ageBandOf(row[6]), aa);
+    lines.push(csvLine(row));
+  });
+  return lines.join("\r\n") + "\r\n";
+};
+
+/* ---- 集計CSVの元データ：グループ見出し＋「項目，件数」の行列 ---- */
+CD.computeSummaryGroups = function (records) {
+  var norm = records.map(function (r) { return CD.normalize(r); });
+  var rows = norm.map(function (r) { return CD.recordToRow(r); });
+  var total = 0;
+  rows.forEach(function (row) { if (row[0] !== "") total++; }); /* COUNTA(受付列) */
+  function countIf(idx, val) {
+    var n = 0;
+    rows.forEach(function (row) { if (row[idx] === val) n++; });
+    return n;
+  }
+  /* catTable（Excel版）の再現：カテゴリ件数＋未分類（合計−カテゴリ計）＋合計 */
+  function catTable(cats, idx, unclassLabel) {
+    var out = [], sum = 0;
+    cats.forEach(function (cat) { var n = countIf(idx, cat); sum += n; out.push([cat, n]); });
+    out.push([unclassLabel, total - sum]);
+    out.push(["合計", total]);
+    return out;
+  }
+  var groups = [];
+  groups.push({ title: "■ 主な相談内容（対象）別", rows: catTable(["ギャンブル", "その他", "アルコール", "処方・市販薬", "大麻", "覚醒剤", "買い物", "性依存", "盗癖", "精神疾患", "ネット・ゲーム（成人）", "その他・違法薬物", "摂食障害"], 5, "未記入") });
+  /* 月別：対象年は受付日の最新年（Excel版と同じ）。無ければ今年 */
+  var year = new Date().getFullYear(), maxD = "";
+  norm.forEach(function (r) { if (r.date && r.date > maxD) maxD = r.date; });
+  if (maxD) year = Number(maxD.slice(0, 4));
+  var mrows = [], msum = 0;
+  for (var m = 1; m <= 12; m++) {
+    var mn = 0;
+    norm.forEach(function (r) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(r.date) && Number(r.date.slice(0, 4)) === year && Number(r.date.slice(5, 7)) === m) mn++;
+    });
+    mrows.push([m + "月", mn]);
+    msum += mn;
+  }
+  mrows.push(["合計", msum]);
+  groups.push({ title: "■ 月別（" + year + "年）", rows: mrows });
+  groups.push({ title: "■ 最終的な着地点（相談後の成果）", rows: catTable(["継続相談中", "家族会紹介", "来所相談", "面談実施", "施設入所検討", "実入所", "医療機関紹介", "行政・福祉紹介", "自助グループ紹介", "他機関紹介", "情報提供のみ", "その他"], 11, "未分類（要確認）") });
+  var lrows = [];
+  CD.LINK_ITEMS.forEach(function (name, i) { lrows.push([name, countIf(12 + i, "○")]); });
+  groups.push({ title: "■ つなぎ先・関連課題別 件数（重複計上あり）", rows: lrows });
+  groups.push({ title: "■ 媒体別", rows: catTable(["電話", "LINE", "メール"], 3, "未記入") });
+  groups.push({ title: "■ 性別別", rows: catTable(["男", "女", "その他"], 7, "未記入") });
+  groups.push({ title: "■ 進捗別", rows: catTable(["対応中", "フォローアップ中", "終了"], 10, "未記入") });
+  /* 担当者別：データに登場する担当者＋既知の担当者（Excel版と同じ並び） */
+  var staffList = [];
+  records.forEach(function (r) { if (r.staff && staffList.indexOf(r.staff) < 0) staffList.push(r.staff); });
+  CD.STAFF_KNOWN.forEach(function (s) { if (staffList.indexOf(s) < 0) staffList.push(s); });
+  var srows = [], ssum = 0;
+  staffList.forEach(function (name) { var n = countIf(9, name); ssum += n; srows.push([name, n]); });
+  srows.push(["合計", ssum]);
+  groups.push({ title: "■ 担当者別", rows: srows });
+  groups.push({ title: "■ 当事者との関係別", rows: catTable(["母", "父", "妻", "夫", "当事者本人", "当事者男性", "当事者女性", "知人", "支援者", "その他"], 2, "上記以外") });
+  /* 年代別：Z列の値で数える */
+  var bands = rows.map(function (row) { return ageBandOf(row[6]); });
+  var arows = [], asum = 0;
+  ["10代", "20代", "30代", "40代", "50代", "60代", "70代", "80代", "90代"].forEach(function (cat) {
+    var n = 0;
+    bands.forEach(function (b) { if (b === cat) n++; });
+    asum += n;
+    arows.push([cat, n]);
+  });
+  arows.push(["未記入", total - asum]);
+  arows.push(["合計", total]);
+  groups.push({ title: "■ 年代別（当事者の年齢）", rows: arows });
+  /* 地域別：データに登場する地域＋47都道府県（Excel版と同じ並び） */
+  var regionList = [];
+  records.forEach(function (r) { if (r.region && regionList.indexOf(r.region) < 0) regionList.push(r.region); });
+  CD.PREFS.forEach(function (p) { if (regionList.indexOf(p) < 0) regionList.push(p); });
+  var rrows = [], rsum = 0;
+  regionList.forEach(function (name) { var n = countIf(4, name); rsum += n; rrows.push([name, n]); });
+  rrows.push(["合計", rsum]);
+  groups.push({ title: "■ 地域別", rows: rrows });
+  return groups;
+};
+
+CD.buildSummaryCsv = function (records) {
+  var lines = [csvLine(["項目", "件数"])];
+  CD.computeSummaryGroups(records).forEach(function (g) {
+    lines.push(csvLine([g.title, ""]));
+    g.rows.forEach(function (r) { lines.push(csvLine([r[0], r[1]])); });
+  });
+  return lines.join("\r\n") + "\r\n";
 };
 
 /* ---- 電話番号の先頭0の補正 ----
@@ -1659,12 +1803,19 @@ function filteredRecords() {
     return true;
   }).sort((a, b) => String(b.date || "") < String(a.date || "") ? -1 : String(b.date || "") > String(a.date || "") ? 1 : 0);
 }
+/* 一覧のページング：絞り込み・検索後の結果を30件ごとに表示する */
+const LIST_PAGE_SIZE = 30;
+let listPage = 1;
 function renderList() {
   if (applyViewLock()) return;
   const list = filteredRecords();
   $("listCount").textContent = list.length + "件 / 全" + records.length + "件";
   $("emptyMsg").style.display = records.length ? "none" : "";
-  $("listBody").innerHTML = list.map((r) => `
+  const pageCount = Math.max(1, Math.ceil(list.length / LIST_PAGE_SIZE));
+  if (listPage > pageCount) listPage = pageCount;
+  if (listPage < 1) listPage = 1;
+  const pageItems = list.slice((listPage - 1) * LIST_PAGE_SIZE, listPage * LIST_PAGE_SIZE);
+  $("listBody").innerHTML = pageItems.map((r) => `
     <tr class="row" data-id="${esc(r.id)}">
       <td>${esc(r.date ? r.date.slice(5).replace("-", "/") : "")}<br><span class="hint">${esc(r.date ? r.date.slice(0, 4) : "")}</span></td>
       <td>${esc(r.callerName) || "（相談者未記入）"} <span class="hint">${esc(r.relation)}</span><br><span class="hint">当事者：${esc(r.partyName) || "―"}</span></td>
@@ -1680,10 +1831,23 @@ function renderList() {
   document.querySelectorAll("#listBody .quick-btn").forEach((btn) => {
     btn.addEventListener("click", (e) => { e.stopPropagation(); openQuick(btn.getAttribute("data-id")); });
   });
+  /* ページ操作：2ページ以上ある時だけ出し、端のページではボタンを無効化する */
+  $("listPager").classList.toggle("hidden", pageCount <= 1);
+  $("pageInfo").textContent = listPage + "／" + pageCount + "ページ";
+  $("pagePrevBtn").disabled = listPage <= 1;
+  $("pageNextBtn").disabled = listPage >= pageCount;
 }
-$("searchBox").addEventListener("input", renderList);
-$("progressFilter").addEventListener("change", renderList);
-$("staffFilter").addEventListener("change", renderList);
+/* 検索・フィルターが変わったら1ページ目に戻す */
+function onFilterChange() { listPage = 1; renderList(); }
+$("searchBox").addEventListener("input", onFilterChange);
+$("progressFilter").addEventListener("change", onFilterChange);
+$("staffFilter").addEventListener("change", onFilterChange);
+$("pagePrevBtn").addEventListener("click", () => {
+  if (listPage > 1) { listPage--; renderList(); $("listCard").scrollIntoView({ block: "start" }); }
+});
+$("pageNextBtn").addEventListener("click", () => {
+  listPage++; renderList(); $("listCard").scrollIntoView({ block: "start" });
+});
 
 /* ---------- 詳細モーダル ---------- */
 function yn(v) { return v || "―"; }
@@ -2008,6 +2172,29 @@ $("exportExcelBtn").addEventListener("click", async () => {
     logAccess("excelExport", records.length + "件");
   } catch (e) {
     $("dataError").textContent = errMsg(e, "Excel書き出しに失敗しました");
+  }
+});
+$("exportCsvBtn").addEventListener("click", () => {
+  if (!isAdminUser) return; /* データ管理は管理者のみ */
+  $("dataError").textContent = "";
+  if (viewLockNeeded()) { $("dataError").textContent = "記録の閲覧ロックを解除してから書き出してください。"; return; }
+  try {
+    const downloadCsv = (text, fname) => {
+      const blob = new Blob(["\uFEFF" + text], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    };
+    downloadCsv(CD.buildDataCsv(records), "相談ダイヤル実績_データ_" + stamp() + ".csv");
+    /* 2ファイル目は少し遅らせてダウンロードする（ブラウザの連続ダウンロード制限への配慮） */
+    setTimeout(() => downloadCsv(CD.buildSummaryCsv(records), "相談ダイヤル実績_集計_" + stamp() + ".csv"), 800);
+    $("dataMsg").textContent = "CSVを書き出しました（データと集計の2ファイル、" + records.length + "件）。CSVにはパスワードは付きません。";
+    logAccess("csvExport", records.length + "件");
+  } catch (e) {
+    $("dataError").textContent = errMsg(e, "CSV書き出しに失敗しました");
   }
 });
 $("importExcelBtn").addEventListener("click", () => { if (!isAdminUser) return; $("importExcelFile").click(); });
@@ -2360,7 +2547,7 @@ $("settingsImportFile").addEventListener("change", async (e) => {
    ================================================================ */
 const ACTION_LABELS = {
   login: "ログイン", view: "詳細表示", create: "新規作成", update: "編集保存",
-  delete: "削除", excelExport: "Excel書き出し", jsonExport: "JSON書き出し", settingsSave: "設定保存",
+  delete: "削除", excelExport: "Excel書き出し", csvExport: "CSV書き出し", jsonExport: "JSON書き出し", settingsSave: "設定保存",
   passwordChange: "パスワード変更", phoneFix: "電話番号の先頭0修正"
 };
 function fmtLogTime(ts) {
