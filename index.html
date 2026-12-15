@@ -184,6 +184,7 @@
     <div class="spacer"></div>
     <span class="user" id="userEmail"></span>
     <button class="ghost small" id="accessLogBtn">ログ</button>
+    <button class="ghost small hidden" id="passwordChangeBtn">パスワード変更</button>
     <button class="ghost small" id="settingsBtn">設定</button>
     <button class="ghost small" id="logoutBtn">ログアウト</button>
   </header>
@@ -451,6 +452,23 @@
     <div class="form-actions">
       <button class="primary" id="settingsSaveBtn">保存する</button>
       <button id="settingsCloseBtn">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 自分のログインパスワード変更モーダル ============ -->
+<div class="modal-bg" id="passwordChangeModal">
+  <div class="modal" style="max-width:480px;">
+    <h2>自分のログインパスワードを変更</h2>
+    <p class="hint">メールアドレス＋パスワードでログインしている人用です。管理者から受け取った初期パスワードは、最初のログイン後にここで自分だけが知るパスワードに変更してください。変更したパスワードは、アプリにもログにも保存されません。</p>
+    <div class="field" style="margin-bottom:12px;"><label for="pw_current">現在のパスワード</label><input type="password" id="pw_current" autocomplete="current-password"></div>
+    <div class="field" style="margin-bottom:12px;"><label for="pw_new">新しいパスワード（6文字以上）</label><input type="password" id="pw_new" autocomplete="new-password"></div>
+    <div class="field" style="margin-bottom:12px;"><label for="pw_newConfirm">新しいパスワード（確認）</label><input type="password" id="pw_newConfirm" autocomplete="new-password"></div>
+    <p class="error" id="passwordChangeError"></p>
+    <p class="hint" id="passwordChangeMsg"></p>
+    <div class="form-actions">
+      <button class="primary" id="passwordChangeSaveBtn">変更する</button>
+      <button id="passwordChangeCloseBtn">閉じる</button>
     </div>
   </div>
 </div>
@@ -1072,7 +1090,7 @@ CD.encryptXlsx = async function (plain, password) {
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, query, orderBy, onSnapshot, writeBatch, getDoc, setDoc, getDocs, limit, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, getRedirectResult, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut }
+import { getAuth, GoogleAuthProvider, signInWithPopup, getRedirectResult, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 /* ================================================================
@@ -1263,6 +1281,8 @@ function showApp(user) {
   $("loginView").classList.add("hidden");
   $("appView").classList.remove("hidden");
   $("userEmail").textContent = user.email || "";
+  const usesPassword = (user.providerData || []).some((p) => p && p.providerId === "password");
+  $("passwordChangeBtn").classList.toggle("hidden", !usesPassword);
 }
 /* 閲覧ロック（二重パスワード）：記録を見る時だけ別パスワードを求める。入力（新規登録）はロックなしでできる */
 const VIEW_UNLOCK_KEY = "cd_view_unlocked";
@@ -1377,6 +1397,78 @@ $("resetPasswordLink").addEventListener("click", async (ev) => {
   }
 });
 $("logoutBtn").addEventListener("click", () => signOut(auth));
+
+/* ---------- 自分のログインパスワード変更 ----------
+   メールアドレス＋パスワード方式の職員が、管理者から受け取った初期
+   パスワードを自分だけが知るものに変えるための導線。再設定メールが
+   届かない環境でも使えるよう、ログイン中の画面から変更できる形にする。
+   現在のパスワードで再認証してから updatePassword する。パスワードは
+   認証の引数としてのみ扱い、ログへの記録や保存は一切しない
+   （ログに残すのは「変更した」という事実だけ）。 */
+function closePasswordChange() {
+  $("passwordChangeModal").classList.remove("open");
+  ["pw_current", "pw_new", "pw_newConfirm"].forEach((id) => { $(id).value = ""; });
+  $("passwordChangeError").textContent = "";
+  $("passwordChangeMsg").textContent = "";
+}
+$("passwordChangeBtn").addEventListener("click", () => {
+  closePasswordChange();
+  $("passwordChangeModal").classList.add("open");
+});
+$("passwordChangeCloseBtn").addEventListener("click", closePasswordChange);
+$("passwordChangeSaveBtn").addEventListener("click", async () => {
+  $("passwordChangeError").textContent = "";
+  $("passwordChangeMsg").textContent = "";
+  const user = auth && auth.currentUser;
+  const current = $("pw_current").value;
+  const next = $("pw_new").value;
+  const confirm = $("pw_newConfirm").value;
+  if (!user || !user.email) {
+    $("passwordChangeError").textContent = "ログイン状態を確認できませんでした。一度ログアウトして、入り直してください。";
+    return;
+  }
+  if (!current || !next || !confirm) {
+    $("passwordChangeError").textContent = "現在のパスワードと新しいパスワードを入力してください。";
+    return;
+  }
+  if (next.length < 6) {
+    $("passwordChangeError").textContent = "新しいパスワードは6文字以上にしてください。";
+    return;
+  }
+  if (next !== confirm) {
+    $("passwordChangeError").textContent = "新しいパスワードと確認欄が一致していません。";
+    return;
+  }
+  if (next === current) {
+    $("passwordChangeError").textContent = "現在のパスワードとは違うものにしてください。";
+    return;
+  }
+  const btn = $("passwordChangeSaveBtn");
+  btn.disabled = true;
+  try {
+    const credential = EmailAuthProvider.credential(user.email, current);
+    await reauthenticateWithCredential(user, credential);
+    await updatePassword(user, next);
+    ["pw_current", "pw_new", "pw_newConfirm"].forEach((id) => { $(id).value = ""; });
+    $("passwordChangeMsg").textContent = "パスワードを変更しました。次回からは新しいパスワードでログインしてください。";
+    logAccess("passwordChange", "自分のログインパスワード");
+  } catch (e) {
+    const code = String((e && e.code) || "");
+    if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+      $("passwordChangeError").textContent = "現在のパスワードが違います。";
+    } else if (code === "auth/weak-password") {
+      $("passwordChangeError").textContent = "新しいパスワードが弱すぎます。6文字以上で、推測されにくいものにしてください。";
+    } else if (code === "auth/too-many-requests") {
+      $("passwordChangeError").textContent = "試行回数が多すぎます。少し待ってからもう一度試してください。";
+    } else if (code === "auth/network-request-failed") {
+      $("passwordChangeError").textContent = "通信に失敗しました。接続を確認してください。";
+    } else {
+      $("passwordChangeError").textContent = "変更に失敗しました。管理者に連絡してください。";
+    }
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 /* ---------- 許可リスト判定 ----------
    ログインしたユーザーのメールが allowedUsers に登録されているか確認する。
@@ -1979,7 +2071,8 @@ $("settingsSaveBtn").addEventListener("click", async () => {
    ================================================================ */
 const ACTION_LABELS = {
   login: "ログイン", view: "詳細表示", create: "新規作成", update: "編集保存",
-  delete: "削除", excelExport: "Excel書き出し", jsonExport: "JSON書き出し", settingsSave: "設定保存"
+  delete: "削除", excelExport: "Excel書き出し", jsonExport: "JSON書き出し", settingsSave: "設定保存",
+  passwordChange: "パスワード変更"
 };
 function fmtLogTime(ts) {
   try {
