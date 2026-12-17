@@ -273,7 +273,7 @@
         <div class="row-flex" style="margin-bottom:8px;">
           <span>読み取り方法：</span>
           <span class="checks">
-            <label><input type="radio" name="ocrMode" value="sheet" checked> 紙のシート</label>
+            <label><input type="radio" name="ocrMode" value="sheet"> 紙のシート</label>
             <label><input type="radio" name="ocrMode" value="chat"> チャットのスクショ（LINE等）</label>
           </span>
         </div>
@@ -2127,6 +2127,8 @@ function readForm() {
 }
 function openForm(id) {
   editingId = id || null;
+  /* 読み取り方法は毎回どちらも未選択にする（前回の選択を引き継いで紙シートをチャットとして読む等の誤りを防ぐ。パネルはフォーム外なので reset では戻らない。新規・編集とも未選択スタート） */
+  document.querySelectorAll('input[name="ocrMode"]').forEach((r) => { r.checked = false; });
   $("formError").textContent = "";
   $("ocrError").textContent = "";
   $("ocrStatus").textContent = "";
@@ -2138,9 +2140,6 @@ function openForm(id) {
     if (r) fillForm(r);
   } else {
     $("recordForm").reset();
-    /* 読み取り方法は毎回「紙のシート」に戻す（前回チャットで読んだまま紙シートを読む誤りを防ぐ。パネルはフォーム外なので reset では戻らない） */
-    const sheetRadio = document.querySelector('input[name="ocrMode"][value="sheet"]');
-    if (sheetRadio) sheetRadio.checked = true;
     const today = new Date();
     $("f_date").value = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
     /* 手間削減：前回使った担当・媒体を初期値にする（この端末にだけ記憶。名前のみで個人情報は保存しない） */
@@ -2741,13 +2740,19 @@ function applyAutoHelpers() {
     if (box) box.checked = true;
   }
 }
-/* 読み取り方法（紙のシート／チャットのスクショ）の現在の選択を返す */
+/* 読み取り方法（紙のシート／チャットのスクショ）の現在の選択を返す。未選択なら "" */
 function getOcrMode() {
   const el = document.querySelector('input[name="ocrMode"]:checked');
-  return el && el.value === "chat" ? "chat" : "sheet";
+  if (!el) return "";
+  return el.value === "chat" ? "chat" : "sheet";
 }
 async function runOcr(files) {
   $("ocrError").textContent = "";
+  /* 未選択ガード（ボタン側でも止めるが、ここでも二重に防ぐ） */
+  if (!getOcrMode()) {
+    $("ocrError").textContent = "先に読み取り方法（紙のシート／チャットのスクショ）を選んでください。";
+    return;
+  }
   const isChat = getOcrMode() === "chat";
   const modeLabel = isChat ? "チャットのスクショ" : "紙のシート";
   if (!settingsLoaded) await loadSettings();
@@ -2802,7 +2807,15 @@ async function runOcr(files) {
     $("ocrError").textContent = (e && e.message) ? e.message : "読み取りに失敗しました。手入力でお願いします。";
   }
 }
-$("ocrBtn").addEventListener("click", () => $("ocrFile").click());
+$("ocrBtn").addEventListener("click", () => {
+  /* 読み取り方法が未選択なら、ファイル選択を開かずに案内して止める */
+  if (!getOcrMode()) {
+    $("ocrError").textContent = "先に読み取り方法（紙のシート／チャットのスクショ）を選んでください。";
+    return;
+  }
+  $("ocrError").textContent = "";
+  $("ocrFile").click();
+});
 $("ocrFile").addEventListener("change", (e) => {
   const files = Array.from(e.target.files || []);
   e.target.value = "";
