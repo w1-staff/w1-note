@@ -2138,6 +2138,9 @@ function openForm(id) {
     if (r) fillForm(r);
   } else {
     $("recordForm").reset();
+    /* 読み取り方法は毎回「紙のシート」に戻す（前回チャットで読んだまま紙シートを読む誤りを防ぐ。パネルはフォーム外なので reset では戻らない） */
+    const sheetRadio = document.querySelector('input[name="ocrMode"][value="sheet"]');
+    if (sheetRadio) sheetRadio.checked = true;
     const today = new Date();
     $("f_date").value = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
     /* 手間削減：前回使った担当・媒体を初期値にする（この端末にだけ記憶。名前のみで個人情報は保存しない） */
