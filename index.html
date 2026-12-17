@@ -462,10 +462,7 @@
 <div class="modal-bg" id="settingsModal">
   <div class="modal" style="max-width:560px;">
     <h2>設定（AI読み取り）</h2>
-    <p class="hint">写真・PDF読み取りに使う Google Gemini のAPIキーを登録します。キーはこの端末の中にだけ保存されます（クラウドには保存されません）。登録済みの値はこの画面には表示されません。取得手順は README.md をご覧ください。</p>
-    <p class="error">【重要】登録できるのは、課金設定済み（有料プラン）のプロジェクトのキーだけです。無料枠のキーは、送信した内容がGoogleの製品改善に使われる場合があるため、個人情報保護の観点から使用禁止です。広報活動記録アプリで使っている課金済みプロジェクトのキーは、そのまま使えます。</p>
-    <div class="field" style="margin-bottom:4px;"><label for="set_geminiKey">Gemini APIキー</label><input type="password" id="set_geminiKey" autocomplete="off" placeholder="変更する場合のみ新しいキーを入力"></div>
-    <p class="hint" id="set_geminiKeyStatus" style="margin-bottom:12px;"></p>
+    <p class="hint">写真・PDF読み取りは、サーバー（中継）を経由してAIに送信する方式です。APIキーはサーバー側で管理するため、この端末へのキー登録は不要です。読み取りは、ログイン中で許可リストに登録されている職員だけが使えます。ここでは読み取りに使うAIモデルだけを設定します（通常は変更不要です）。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_geminiModel">使用モデル</label><input type="text" id="set_geminiModel" placeholder="gemini-3.5-flash"></div>
     <h2 style="margin-top:20px;">設定（Excel書き出し）</h2>
     <p class="hint">Excel書き出し用パスワードを登録すると、「Excel書き出し」で作るファイルがパスワード付き（暗号化）になります。ファイルを開く時に、ここで登録したパスワードが必要です。パスワードはこの端末の中にだけ保存されます（クラウドには保存されません）。登録済みの値はこの画面には表示されません。変更する場合だけ入力してください（未入力のまま保存しても、今のパスワードは消えません）。パスワードなしで書き出したい場合は、下の「解除する」にチェックして保存してください。</p>
@@ -478,13 +475,13 @@
     <p class="hint" id="set_viewPwStatus" style="margin-bottom:4px;"></p>
     <div id="set_viewPwClearWrap" style="margin-bottom:12px;"><label style="font-size:13px;"><input type="checkbox" id="set_viewPwClear" style="width:auto;"> 閲覧パスワードを解除する</label></div>
     <h2 style="margin-top:20px;">設定（設定パスワード）</h2>
-    <p class="hint">設定パスワードを登録すると、この設定画面を開く時にパスワードの入力が必要になります。APIキーなどの秘密が、ログインしただけでは見えないようにするためのものです。パスワードそのものは保存されず、照合用のハッシュ値だけがこの端末内に保存されます。変更する場合だけ入力してください（6文字以上）。忘れた場合は、管理者に連絡してください。</p>
+    <p class="hint">設定パスワードを登録すると、この設定画面を開く時にパスワードの入力が必要になります。Excel書き出し用パスワードなどの秘密が、ログインしただけでは見えないようにするためのものです。パスワードそのものは保存されず、照合用のハッシュ値だけがこの端末内に保存されます。変更する場合だけ入力してください（6文字以上）。忘れた場合は、管理者に連絡してください。</p>
     <div class="field" style="margin-bottom:12px;"><label for="set_settingsPw">設定パスワード（新しいパスワード）</label><input type="password" id="set_settingsPw" autocomplete="new-password" placeholder="変更する場合のみ入力"></div>
     <div class="field" style="margin-bottom:4px;"><label for="set_settingsPwConfirm">設定パスワード（確認）</label><input type="password" id="set_settingsPwConfirm" autocomplete="new-password" placeholder="もう一度入力"></div>
     <p class="hint" id="set_settingsPwStatus" style="margin-bottom:4px;"></p>
     <div id="settingsPwRemoveWrap" style="margin-bottom:12px;"><button class="ghost small" id="settingsPwRemoveBtn" type="button">設定パスワードを解除する</button></div>
     <h2 style="margin-top:20px;">設定ファイル（書き出し・読み込み）</h2>
-    <p class="hint">設定はこの端末の中にだけ保存されます。他の端末へは、この設定ファイル（JSON）で配ります。ファイルにはAPIキーなどの秘密が含まれるため、保管場所と渡し方に注意してください。書き出しは、この設定画面を開けた状態でのみ実行できます。読み込みを選ぶと確認が出て、この端末の設定がファイルの内容で置き換わります。</p>
+    <p class="hint">設定はこの端末の中にだけ保存されます。他の端末へは、この設定ファイル（JSON）で配ります。ファイルにはExcel書き出し用パスワードなどの秘密が含まれるため、保管場所と渡し方に注意してください。書き出しは、この設定画面を開けた状態でのみ実行できます。読み込みを選ぶと確認が出て、この端末の設定がファイルの内容で置き換わります。</p>
     <div class="form-actions" style="justify-content:flex-start;">
       <button class="ghost small" id="settingsExportBtn" type="button">設定ファイルを書き出す</button>
       <label class="ghost small" for="settingsImportFile" style="display:inline-block; cursor:pointer; padding:6px 12px; border:1px solid var(--border); border-radius:6px;">設定ファイルを読み込む</label>
@@ -2394,21 +2391,23 @@ $("quickSaveBtn").addEventListener("click", async () => {
 });
 
 /* ================================================================
-   設定（Gemini APIキー等）：この端末の localStorage にだけ保存する。
+   設定（使用モデル・各種パスワード等）：この端末の localStorage にだけ保存する。
    クラウド（データベース）には一切保存しない。配布は「設定ファイル」
    （JSON）の書き出し・読み込みで行う（管理者がフォルダで保管し、
    各職員の端末で読み込ませる運用）。
+   ※写真読み取りのAPIキーは端末に置かず、サーバー（中継Worker）側だけで
+   管理する。端末側にキー設定の項目は無い。
    保護の仕組み：
    - 設定パスワード（settingsPwHash）が設定済みの端末では、設定画面を
      開く前にパスワード入力を求める。保持するのは SHA-256 ハッシュだけ。
-   - APIキー・各種パスワードの実値は設定画面の入力欄に読み込まない
+   - 各種パスワードの実値は設定画面の入力欄に読み込まない
      （登録状態だけを表示し、変更する場合のみ入力する）。
    - 閲覧パスワードは平文ではなくハッシュ（viewPwHash）で保持する。
    - Excel書き出し用パスワードは、書き出し時に暗号化の実物が必要なため
      端末内に平文で保持する（割り切り。README参照）。
    ================================================================ */
 const SETTINGS_STORAGE_KEY = "cd_settings_local";
-const DEFAULT_SETTINGS = { geminiApiKey: "", geminiModel: "gemini-3.5-flash", excelPassword: "", viewPwHash: "", settingsPwHash: "" };
+const DEFAULT_SETTINGS = { geminiModel: "gemini-3.5-flash", excelPassword: "", viewPwHash: "", settingsPwHash: "" };
 let appSettings = Object.assign({}, DEFAULT_SETTINGS);
 let settingsLoaded = false;
 /* SHA-256 ハッシュ（16進文字列）。パスワード類の照合・保持に使う。平文は保持しない */
@@ -2427,7 +2426,7 @@ function resolveSecretValue(currentValue, inputValue, clearChecked) {
 function normalizeSettings(obj) {
   const out = Object.assign({}, DEFAULT_SETTINGS);
   if (!obj || typeof obj !== "object") return out;
-  ["geminiApiKey", "excelPassword", "viewPwHash", "settingsPwHash"].forEach((k) => {
+  ["excelPassword", "viewPwHash", "settingsPwHash"].forEach((k) => {
     if (typeof obj[k] === "string") out[k] = obj[k];
   });
   if (typeof obj.geminiModel === "string" && obj.geminiModel) out.geminiModel = obj.geminiModel;
@@ -2446,7 +2445,6 @@ function parseSettingsFile(text) {
    form.viewPwHash は form.viewPw のハッシュ（入力が無い場合は "" でよい）。 */
 function buildSettingsUpdate(current, form) {
   const upd = {};
-  upd.geminiApiKey = resolveSecretValue(current.geminiApiKey, form.geminiKey, false);
   upd.geminiModel = form.geminiModel || "gemini-3.5-flash";
   upd.excelPassword = resolveSecretValue(current.excelPassword, form.excelPw, form.excelPwClear);
   if (form.viewPwClear) {
@@ -2483,7 +2481,6 @@ function saveLocalSettings() {
 /* 設定画面の入力欄・状態表示を現在の設定に合わせて描き直す。
    秘密の実値は入力欄に入れず、空欄＋状態表示にする */
 function refreshSettingsModalState() {
-  $("set_geminiKey").value = "";
   $("set_geminiModel").value = appSettings.geminiModel || "gemini-3.5-flash";
   $("set_excelPw").value = "";
   $("set_viewPw").value = "";
@@ -2491,7 +2488,6 @@ function refreshSettingsModalState() {
   $("set_settingsPwConfirm").value = "";
   $("set_excelPwClear").checked = false;
   $("set_viewPwClear").checked = false;
-  $("set_geminiKeyStatus").textContent = appSettings.geminiApiKey ? "状態：登録済みです（値は表示されません）" : "状態：未登録です";
   $("set_excelPwStatus").textContent = appSettings.excelPassword ? "状態：設定済みです（値は表示されません）" : "状態：未設定です";
   $("set_excelPwClearWrap").style.display = appSettings.excelPassword ? "" : "none";
   const viewSet = !!(appSettings.viewPwHash);
@@ -2503,7 +2499,7 @@ function refreshSettingsModalState() {
 function showSettingsModal() {
   refreshSettingsModalState();
   $("settingsError").textContent = "";
-  $("settingsMsg").textContent = appSettings.geminiApiKey ? "APIキーは登録済みです。" : "APIキーはまだ登録されていません。";
+  $("settingsMsg").textContent = "";
   $("settingsModal").classList.add("open");
 }
 /* 設定画面を開く：開けるのは管理者だけ（入口でガードする）。
@@ -2559,7 +2555,6 @@ $("settingsSaveBtn").addEventListener("click", async () => {
     catch (e) { $("settingsError").textContent = "閲覧パスワードの処理に失敗しました。"; return; }
   }
   const upd = buildSettingsUpdate(appSettings, {
-    geminiKey: $("set_geminiKey").value.trim(),
     geminiModel: $("set_geminiModel").value.trim(),
     excelPw: $("set_excelPw").value,
     excelPwClear: $("set_excelPwClear").checked,
@@ -2597,7 +2592,7 @@ $("settingsExportBtn").addEventListener("click", () => {
   a.download = "相談ダイヤル設定.json";
   a.click();
   URL.revokeObjectURL(a.href);
-  $("settingsMsg").textContent = "設定ファイルを書き出しました。APIキーなどの秘密を含むので、保管場所と渡し方に注意してください。";
+  $("settingsMsg").textContent = "設定ファイルを書き出しました。Excel書き出し用パスワードなどの秘密を含むので、保管場所と渡し方に注意してください。";
   logAccess("settingsSave", "設定ファイル書き出し");
 });
 /* 設定ファイルの読み込み：選んだJSONをこの端末の設定として取り込む（確認ダイアログ付き） */
@@ -2684,8 +2679,12 @@ $("accessLogBtn").addEventListener("click", openAccessLog);
 $("accessLogCloseBtn").addEventListener("click", () => $("accessLogModal").classList.remove("open"));
 
 /* ================================================================
-   写真・PDF読み取り（Geminiへ直接送信。画像は保存しない）
+   写真・PDF読み取り（サーバー中継経由でGeminiへ送信。画像は保存しない）
+   APIキーは中継サーバー（Cloudflare Worker）側だけで保持し、端末には置かない。
+   端末はログイン中のIDトークンを付けて中継へ送り、中継側で許可リスト登録を
+   確認してからGeminiへ中継する。
    ================================================================ */
+const OCR_WORKER_URL = "https://consultation-dial-ocr.osis0712.workers.dev/ocr";
 const OCR_MAX_EDGE = 3000; // 送信前の画像の長辺上限px（手書きの読み取り精度を優先）
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
@@ -2756,20 +2755,24 @@ async function runOcr(files) {
   const isChat = getOcrMode() === "chat";
   const modeLabel = isChat ? "チャットのスクショ" : "紙のシート";
   if (!settingsLoaded) await loadSettings();
-  if (!appSettings.geminiApiKey) {
-    $("ocrError").textContent = "この端末ではAPIキーが未設定です。管理者に設定ファイルの読み込みを依頼してください。";
-    openSettings();
-    return;
-  }
   if (editingId && !confirm("編集中の内容を、読み取り結果で上書きしますか？")) return;
   $("ocrStatus").textContent = "読み取り中…（" + modeLabel + "として読み取ります。写真の枚数によっては少し時間がかかります）";
   try {
     const parts = [{ text: isChat ? CD.buildChatOcrPrompt() : CD.buildOcrPrompt() }];
     for (const f of files) parts.push(await fileToInlinePart(f));
     const model = appSettings.geminiModel || "gemini-3.5-flash";
-    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(appSettings.geminiApiKey), {
+    /* 中継サーバーへ送信する。認証はログイン中のIDトークン（中継側で検証され、
+       許可リスト登録者だけが通る）。APIキーは中継側が付けるため端末には無い */
+    const user = auth && auth.currentUser;
+    if (!user) throw new Error("ログインし直してください。");
+    const idToken = await user.getIdToken();
+    const res = await fetch(OCR_WORKER_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + idToken,
+        "X-OCR-Model": model
+      },
       body: JSON.stringify({
         contents: [{ role: "user", parts }],
         generationConfig: { temperature: 0.1, maxOutputTokens: 8192, responseMimeType: "application/json" }
@@ -2778,8 +2781,9 @@ async function runOcr(files) {
     if (!res.ok) {
       let detail = "";
       try { const ej = await res.json(); detail = (ej && ej.error && ej.error.message) || ""; } catch (e) {}
+      if (res.status === 401) throw new Error("ログインし直してください。（ログイン情報の有効期限が切れている可能性があります）");
+      if (res.status === 403) throw new Error("許可リストに登録されていません。管理者に確認してください。");
       if (res.status === 400) throw new Error("読み取りできませんでした（リクエストエラー）。写真が大きすぎる場合は枚数を分けてお試しください。" + (detail ? "：" + detail : ""));
-      if (res.status === 401 || res.status === 403) throw new Error("APIキーが無効です。「設定（AI読み取り）」でキーを確認してください。");
       if (res.status === 429) throw new Error("AIの利用上限に達しました。しばらく待ってから再度お試しください（上限時は読み取りが止まるだけで、料金はかかりません）。");
       throw new Error("AI読み取りに失敗しました（HTTP " + res.status + "）" + (detail ? "：" + detail : ""));
     }
